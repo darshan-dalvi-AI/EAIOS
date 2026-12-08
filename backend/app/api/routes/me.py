@@ -2,12 +2,14 @@
 platform holds about the signed-in user, or erase it (account stays)."""
 import json
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete as sqldelete, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
-from app.models import AuditLog, Conversation, Document, Message, SavedChart, Task, UsageEvent, User
+from app.models import (
+    AuditLog, Conversation, Document, MemoryEntry, Message, SavedChart, Task, UsageEvent, User,
+)
 from app.services import audit
 
 router = APIRouter(prefix="/me", tags=["compliance"])
@@ -26,6 +28,8 @@ def export_my_data(db: Session = Depends(get_db), user: User = Depends(get_curre
     tasks = db.scalars(select(Task).where(Task.owner_id == user.id)).all()
     charts = db.scalars(select(SavedChart).where(SavedChart.owner_id == user.id)).all()
     logs = db.scalars(select(AuditLog).where(AuditLog.user_id == user.id).order_by(AuditLog.created_at.desc()).limit(500)).all()
+    memories = db.scalars(select(MemoryEntry).where(MemoryEntry.user_id == user.id)
+                          .order_by(MemoryEntry.created_at.desc())).all()
     audit.log(db, "compliance.export", user.id, "self-service data export")
     return {
         "user": {"email": user.email, "full_name": user.full_name, "role": user.role,
@@ -36,6 +40,11 @@ def export_my_data(db: Session = Depends(get_db), user: User = Depends(get_curre
         "tasks": [{"title": t.title, "status": t.status, "source": t.source, "created_at": t.created_at.isoformat()} for t in tasks],
         "pinned_charts": [{"question": c.question, "created_at": c.created_at.isoformat()} for c in charts],
         "audit_trail": [{"action": a.action, "detail": a.detail, "at": a.created_at.isoformat()} for a in logs],
+        # What the assistant has learned about this person. Omitted until now,
+        # which made the export incomplete in precisely the category an access
+        # request is most interested in.
+        "memories": [{"kind": m.kind, "content": m.content, "created_at": m.created_at.isoformat()}
+                     for m in memories],
     }
 
 
@@ -52,6 +61,37 @@ def delete_my_data(db: Session = Depends(get_db), user: User = Depends(get_curre
     removed["tasks"] = db.execute(sqldelete(Task).where(Task.owner_id == user.id)).rowcount or 0
     removed["pinned_charts"] = db.execute(sqldelete(SavedChart).where(SavedChart.owner_id == user.id)).rowcount or 0
     removed["usage_events"] = db.execute(sqldelete(UsageEvent).where(UsageEvent.user_id == user.id)).rowcount or 0
+    # The assistant's remembered facts about the person are personal data by
+    # any definition. Erase left them behind until now.
+    removed["memories"] = db.execute(sqldelete(MemoryEntry).where(MemoryEntry.user_id == user.id)).rowcount or 0
     db.commit()
     audit.log(db, "compliance.erase", user.id, f"self-service erase: {removed}")
     return {"removed": removed, "note": "Account and shared documents kept. Ask an admin to delete uploads or the account itself."}
+
+
+# ── What the assistant remembers about you ───────────────────────────────
+# Settings used to show three hard-coded sample memories in every real
+# workspace while the chat told people to "review everything I know in
+# Settings". So the one place a person could check what the AI had stored
+# about them showed fiction, and the real entries could not be seen or
+# removed. These two routes are that view, for real.
+
+@router.get("/memories")
+def my_memories(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    rows = db.scalars(select(MemoryEntry).where(MemoryEntry.user_id == user.id)
+                      .order_by(MemoryEntry.created_at.desc()).limit(200)).all()
+    return [{"id": m.id, "kind": m.kind, "content": m.content,
+             "created_at": m.created_at.isoformat()} for m in rows]
+
+
+@router.delete("/memories/{memory_id}", status_code=204)
+def forget_memory(memory_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    row = db.get(MemoryEntry, memory_id)
+    # Someone else's memory answers exactly like a missing one: existence of
+    # another person's entry is not something to confirm.
+    if row is None or row.user_id != user.id:
+        raise HTTPException(404, "Memory not found")
+    kind = row.kind            # read before the delete expires the instance
+    db.delete(row)
+    db.commit()
+    audit.log(db, "memory.forget", user.id, f"forgot a {kind} memory")

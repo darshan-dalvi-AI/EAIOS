@@ -98,7 +98,7 @@ export default function ChatApp() {
         clean,
         agent === "auto" ? undefined : agent,
         {
-          onMeta: (meta) => patchMsg(aiId, { agent: meta.agent, plan: meta.plan, citations: meta.citations, confidence: meta.confidence }),
+          onMeta: (meta) => patchMsg(aiId, { agent: meta.agent, plan: meta.plan, citations: meta.citations, confidence: meta.confidence, degraded: meta.degraded }),
           onDelta: (t) => patchMsg(aiId, (m) => ({ content: m.content + t })),
         },
         controller.signal,
@@ -400,6 +400,12 @@ function Bubble({ msg, isLast, canRegenerate, onRegenerate }: {
           {msg.confidence !== undefined && msg.confidence > 0 && (
             <span className={`pill ${msg.confidence >= 75 ? "good" : msg.confidence >= 50 ? "warn" : "bad"}`}>
               confidence {msg.confidence}%
+            </span>
+          )}
+          {msg.degraded && (
+            <span className="pill warn" data-testid="degraded-pill"
+                  title="The AI model did not answer this one. The text above is extracted directly from the cited documents — accurate to them, but not summarised or reasoned over.">
+              extracted · AI model unavailable
             </span>
           )}
         </div>

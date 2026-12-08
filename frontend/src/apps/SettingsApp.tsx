@@ -1,23 +1,27 @@
 import { Brain, Cpu, Download, Gem, Mic, Palette, PlayCircle, Rocket, ServerCog, ShieldCheck, Info, Swords, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { apiCompare, apiDeleteMyData, apiExportMyData, apiModelConfig, apiSetModel, type CompareResult, type ModelConfig } from "../lib/api";
-import { MEMORIES } from "../lib/mock";
+import {
+  apiCompare, apiDeleteMyData, apiExportMyData, apiForgetMemory, apiHealth, apiModelConfig, apiMyMemories,
+  apiSetModel, type CompareResult, type HealthInfo, type MemoryItem, type ModelConfig,
+} from "../lib/api";
 import { PlanPanel } from "../os/UpgradeDialog";
 import { useOS } from "../store";
 
 // Curated OpenRouter model catalog — one key, every major family.
 const OPENROUTER = "https://openrouter.ai/api/v1";
-// IDs verified against the live OpenRouter catalog (2026-07). The :free tier
-// costs nothing but can hit upstream 429s at peak — paid IDs need credits.
+/* Every id here was seen answering on the production key (Dec 2026), except
+   Claude Sonnet 5, which is listed by the provider. The ":free" Llama entry
+   is gone: free variants were withdrawn from this account and, while it was
+   the default, every answer silently came from the extractive fallback. A
+   choice that later disappears is no longer an outage — the server walks its
+   fallback chain — but the menu should still only offer what works. */
 const MODEL_CATALOG: { label: string; family: string; model: string }[] = [
-  { label: "Llama 3.3 70B · free", family: "Llama", model: "meta-llama/llama-3.3-70b-instruct:free" },
-  { label: "GPT-4o mini", family: "GPT", model: "openai/gpt-4o-mini" },
-  { label: "Claude Sonnet 5", family: "Claude", model: "anthropic/claude-sonnet-5" },
-  { label: "Gemini 3.5 Flash", family: "Gemini", model: "google/gemini-3.5-flash" },
-  { label: "DeepSeek V4 Flash", family: "DeepSeek", model: "deepseek/deepseek-v4-flash" },
-  { label: "Qwen 3.6 Flash", family: "Qwen", model: "qwen/qwen3.6-flash" },
   { label: "Llama 3.3 70B", family: "Llama", model: "meta-llama/llama-3.3-70b-instruct" },
-  { label: "Phi-4", family: "Phi", model: "microsoft/phi-4" },
+  { label: "GPT-4o mini", family: "GPT", model: "openai/gpt-4o-mini" },
+  { label: "GPT-4.1 mini", family: "GPT", model: "openai/gpt-4.1-mini" },
+  { label: "DeepSeek Chat", family: "DeepSeek", model: "deepseek/deepseek-chat" },
+  { label: "Qwen 2.5 72B", family: "Qwen", model: "qwen/qwen-2.5-72b-instruct" },
+  { label: "Claude Sonnet 5", family: "Claude", model: "anthropic/claude-sonnet-5" },
 ];
 
 const ACCENTS = [
@@ -36,6 +40,12 @@ export default function SettingsApp() {
 
   const isAdmin = user?.role === "admin";
   const [cfg, setCfg] = useState<ModelConfig | null>(null);
+  const [health, setHealth] = useState<HealthInfo | null>(null);
+  const [memories, setMemories] = useState<MemoryItem[] | null>(null);
+  // Live: only a platform owner may change the deployment-wide model; the
+  // server refuses everyone else, so don't offer controls that answer 403.
+  // Demo mode is a local preview and keeps them.
+  const canChangeModel = !live || cfg?.can_change_model === true;
   const [temp, setTemp] = useState(0.3);
   const [switching, setSwitching] = useState<string | null>(null);
 
@@ -60,6 +70,16 @@ export default function SettingsApp() {
     } finally {
       setArenaBusy(false);
     }
+  }
+
+  useEffect(() => {
+    if (live) apiHealth().then(setHealth);
+    apiMyMemories().then(setMemories).catch(() => setMemories([]));
+  }, [live]);
+
+  async function forget(id: string) {
+    setMemories((m) => (m ? m.filter((x) => x.id !== id) : m));
+    try { await apiForgetMemory(id); } catch { apiMyMemories().then(setMemories).catch(() => {}); }
   }
 
   useEffect(() => {
@@ -132,13 +152,31 @@ export default function SettingsApp() {
             <ServerCog size={14} style={{ color: "#c4b5fd" }} /> Connection
           </h3>
           <div style={{ display: "flex", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
-            <span className={`pill ${live ? "good" : "warn"}`}>{live ? "FastAPI backend · live" : "Demo mode · mock data"}</span>
-            <span className="pill dim">vector: {live ? "qdrant / in-memory" : "simulated"}</span>
-            <span className="pill dim">llm: {live ? "backend-configured" : "mock engine"}</span>
+            <span className={`pill ${live ? "good" : "warn"}`}>{live ? "Connected · live workspace" : "Sample data"}</span>
+            {live && health?.database && (
+              <span className={`pill ${health.database === "postgresql" ? "good" : "warn"}`}>
+                storage: {health.database === "postgresql" ? "PostgreSQL · durable" : health.database}
+              </span>
+            )}
+            {live && health?.llm && (
+              <span
+                className={`pill ${health.llm.state === "ok" ? "good" : health.llm.state === "unknown" ? "dim" : "warn"}`}
+                title={health.llm.last_error ? `last failure: ${health.llm.last_error}` : undefined}
+              >
+                AI: {health.llm.state === "ok"
+                  ? `answering · ${(health.llm.answering_model ?? "").split("/").pop()}`
+                  : health.llm.state === "unknown" ? "ready · no calls yet"
+                  : health.llm.state === "mock" ? "no model configured · extractive answers"
+                  : `degraded · ${health.llm.last_error ?? "unavailable"}`}
+              </span>
+            )}
+            {!live && <span className="pill dim">AI: sample engine</span>}
           </div>
-          <p className="faint" style={{ fontSize: 12, margin: "10px 0 0" }}>
-            Start the backend (<span className="mono">uvicorn app.main:app</span>) and reload — the OS auto-detects it and switches every app to live data.
-          </p>
+          {!live && (
+            <p className="faint" style={{ fontSize: 12, margin: "10px 0 0" }}>
+              Running on sample data. Sign in to a workspace to work with your own documents.
+            </p>
+          )}
         </section>
 
         {isAdmin && (
@@ -153,10 +191,16 @@ export default function SettingsApp() {
               )}
             </h3>
             <p className="faint" style={{ fontSize: 12, margin: "8px 0 0" }}>
-              One OpenRouter key serves every family. {live
-                ? (cfg?.openai_key_set ? "Key detected — switching is instant." : "Set OPENAI_API_KEY (OpenRouter) on the server, then pick a model.")
-                : "Demo mode previews the switch; connect the backend to route real calls."}
+              {!live
+                ? "Sample mode previews the switch; sign in to a live workspace to route real calls."
+                : canChangeModel
+                  ? (cfg?.openai_key_set ? "One OpenRouter key serves every family — switching is instant and applies to every workspace." : "Set OPENAI_API_KEY (OpenRouter) on the server, then pick a model.")
+                  : "The AI model is managed by your platform provider and applies to every workspace on this deployment. If it is ever refused, the platform falls back automatically to another model so answers keep flowing."}
+              {live && cfg?.openai_fallback_models && cfg.openai_fallback_models.length > 0 && (
+                <> Fallbacks: <span className="mono">{cfg.openai_fallback_models.map((m) => m.split("/").pop()).join(" → ")}</span>.</>
+              )}
             </p>
+            {canChangeModel && (<>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
               {MODEL_CATALOG.map((m) => {
                 const activeModel = cfg?.active_model === m.model;
@@ -225,6 +269,7 @@ export default function SettingsApp() {
                 ))}
               </div>
             )}
+            </>)}
           </section>
         )}
 
@@ -233,11 +278,20 @@ export default function SettingsApp() {
             <Brain size={14} style={{ color: "var(--good)" }} /> Long-term memory
           </h3>
           <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-            {MEMORIES.map((m) => (
+            {memories === null && <span className="faint" style={{ fontSize: 12 }}>Loading…</span>}
+            {memories?.length === 0 && (
+              <span className="faint" style={{ fontSize: 12 }}>
+                Nothing remembered yet. Tell the assistant "remember that …" and it will appear here — and only here, for you.
+              </span>
+            )}
+            {memories?.map((m) => (
               <div key={m.id} style={{ display: "flex", gap: 9, alignItems: "center", fontSize: 12.5 }}>
                 <span className={`pill ${m.kind === "preference" ? "info" : m.kind === "project" ? "warn" : "dim"}`}>{m.kind}</span>
-                <span className="muted">{m.content}</span>
-                <span className="faint mono" style={{ marginLeft: "auto", fontSize: 10.5 }}>{m.created_at}</span>
+                <span className="muted" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{m.content}</span>
+                <span className="faint mono" style={{ marginLeft: "auto", fontSize: 10.5, flex: "none" }}>{m.created_at.slice(0, 10)}</span>
+                <button className="btn sm ghost" onClick={() => forget(m.id)} aria-label={`Forget: ${m.content}`} title="Forget this">
+                  <Trash2 size={12} />
+                </button>
               </div>
             ))}
           </div>

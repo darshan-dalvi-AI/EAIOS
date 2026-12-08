@@ -1,10 +1,22 @@
 """Hybrid retrieval: dense vectors + BM25 lexical search, fused with
-Reciprocal Rank Fusion (RRF). Returns citation-ready results."""
+Reciprocal Rank Fusion (RRF). Returns citation-ready results.
+
+Scale. BM25 runs in-process, so it needs the candidate chunks in memory. A
+workspace small enough to fit under ``MAX_CORPUS`` is scored whole, exactly as
+before. A larger one used to be cut at an arbitrary ``LIMIT`` with no ordering:
+everything past the first 5,000 chunks the database happened to return was
+invisible to search, and nothing said so — a customer's newest uploads simply
+stopped being findable. Now a large workspace is narrowed in the database
+first, to the chunks that contain the query's rarest meaningful terms, plus
+whatever the vector index found; BM25 then scores those candidates against
+corpus-wide statistics, so a term's rarity is judged across the whole
+workspace, not across the shortlist that was selected *because* it contains it.
+"""
 import math
 import re
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Chunk, Document
@@ -12,8 +24,21 @@ from app.rag.embeddings import embed_query
 from app.rag.vectorstore import get_vectorstore
 
 TOKEN = re.compile(r"[a-z0-9]+")
-MAX_CORPUS = 5000  # BM25 corpus cap — swap for a search service beyond this scale
+MAX_CORPUS = 5000      # chunks scored in-process per query
+PREFILTER_TERMS = 8    # query terms considered when narrowing a large corpus
 RRF_K = 60
+
+# Words that match nearly every chunk. In a large corpus they would flood the
+# shortlist and push the chunks that actually answer the question out of it.
+_STOP = frozenset(
+    "a about all also an and any are as at be been but by can could did do does "
+    "for from had has have how i if in into is it its may me more most my no not "
+    "of on or our out over per she should so some such than that the their them "
+    "then there these they this those to up us was we were what when where which "
+    "who whom why will with would you your".split()
+)
+
+_COLS = (Chunk.id, Chunk.document_id, Chunk.text, Chunk.section, Chunk.page)
 
 
 @dataclass
@@ -28,19 +53,25 @@ class Retrieved:
 
 
 def hybrid_search(db: Session, query: str, k: int = 6) -> list[Retrieved]:
-    rows = db.execute(
-        select(Chunk.id, Chunk.document_id, Chunk.text, Chunk.section, Chunk.page).limit(MAX_CORPUS)
-    ).all()
-    if not rows:
+    # Every SELECT below goes through the ORM, so the tenant filter applies:
+    # vector hits from another workspace never resolve to a row here.
+    total = db.scalar(select(func.count(Chunk.id))) or 0
+    if not total:
         return []
 
-    by_id = {r[0]: r for r in rows}
+    vector_ids = [hit_id for hit_id, _score, _payload in get_vectorstore().search(embed_query(query), k=k * 3)]
 
-    lexical_rank = _bm25_rank(query, rows)                       # [chunk_id] best-first
-    vector_rank = [
-        hit_id for hit_id, _score, _payload in get_vectorstore().search(embed_query(query), k=k * 3)
-        if hit_id in by_id
-    ]
+    if total <= MAX_CORPUS:
+        rows = db.execute(select(*_COLS)).all()
+        lexical_rank = _bm25_rank(query, rows)
+    else:
+        rows, n_docs, df, terms = _large_corpus_candidates(db, query, vector_ids, total)
+        lexical_rank = _bm25_rank(" ".join(terms), rows, n_docs=n_docs, df=df)
+
+    if not rows:
+        return []
+    by_id = {r[0]: r for r in rows}
+    vector_rank = [cid for cid in vector_ids if cid in by_id]
 
     # Reciprocal Rank Fusion
     fused: dict[str, float] = {}
@@ -52,7 +83,8 @@ def hybrid_search(db: Session, query: str, k: int = 6) -> list[Retrieved]:
     if not top:
         return []
 
-    titles = dict(db.execute(select(Document.id, Document.title)).all())
+    doc_ids = {by_id[cid][1] for cid, _ in top}
+    titles = dict(db.execute(select(Document.id, Document.title).where(Document.id.in_(doc_ids))).all())
     max_score = top[0][1]
     return [
         Retrieved(
@@ -68,15 +100,67 @@ def hybrid_search(db: Session, query: str, k: int = 6) -> list[Retrieved]:
     ]
 
 
-def _bm25_rank(query: str, rows: list, k1: float = 1.5, b: float = 0.75) -> list[str]:
-    corpus = {r[0]: TOKEN.findall(r[2].lower()) for r in rows}
-    n_docs = len(corpus)
-    avg_len = sum(len(t) for t in corpus.values()) / max(n_docs, 1)
+def _query_terms(query: str) -> list[str]:
+    seen: dict[str, None] = {}
+    for t in TOKEN.findall(query.lower()):
+        if len(t) > 2 and t not in _STOP:
+            seen.setdefault(t, None)
+    return list(seen)[:PREFILTER_TERMS]
 
-    document_freq: dict[str, int] = {}
-    for tokens in corpus.values():
-        for term in set(tokens):
-            document_freq[term] = document_freq.get(term, 0) + 1
+
+def _large_corpus_candidates(db: Session, query: str, vector_ids: list[str], total: int):
+    """Shortlist for a corpus too large to score whole.
+
+    Document frequencies come from one scan in the database (a substring match,
+    so "leave" also counts "leaves" — close enough for ranking, and far better
+    than frequencies measured on a shortlist chosen for containing the term).
+    Terms join the shortlist rarest-first while it still fits; the rarest is
+    always included, because that is the one most likely to name the answer.
+    """
+    terms = _query_terms(query)
+    df: dict[str, int] = {}
+    if terms:
+        counts = db.execute(
+            select(*[func.sum(case((Chunk.text.ilike(f"%{t}%"), 1), else_=0)) for t in terms])
+        ).one()
+        df = {t: int(c or 0) for t, c in zip(terms, counts)}
+
+    chosen: list[str] = []
+    budget = 0
+    for t in sorted((t for t in terms if df.get(t)), key=lambda t: df[t]):
+        if chosen and budget + df[t] > MAX_CORPUS:
+            break
+        chosen.append(t)
+        budget += df[t]
+
+    rows: list = []
+    if chosen:
+        rows = db.execute(
+            select(*_COLS).where(or_(*[Chunk.text.ilike(f"%{t}%") for t in chosen])).limit(MAX_CORPUS)
+        ).all()
+    if vector_ids:
+        have = {r[0] for r in rows}
+        missing = [cid for cid in vector_ids if cid not in have]
+        if missing:
+            rows += db.execute(select(*_COLS).where(Chunk.id.in_(missing))).all()
+    if not rows:
+        # Nothing distinctive in the question and no vector hits: score a
+        # bounded slice rather than nothing at all.
+        rows = db.execute(select(*_COLS).limit(MAX_CORPUS)).all()
+    return rows, total, df, terms
+
+
+def _bm25_rank(query: str, rows: list, k1: float = 1.5, b: float = 0.75,
+               n_docs: int | None = None, df: dict[str, int] | None = None) -> list[str]:
+    corpus = {r[0]: TOKEN.findall(r[2].lower()) for r in rows}
+    avg_len = sum(len(t) for t in corpus.values()) / max(len(corpus), 1)
+
+    if df is None or n_docs is None:
+        n_docs = len(corpus)
+        df = {}
+        for tokens in corpus.values():
+            for term in set(tokens):
+                df[term] = df.get(term, 0) + 1
 
     query_terms = TOKEN.findall(query.lower())
     scores: dict[str, float] = {}
@@ -90,8 +174,8 @@ def _bm25_rank(query: str, rows: list, k1: float = 1.5, b: float = 0.75) -> list
         for term in query_terms:
             if term not in term_freq:
                 continue
-            df = document_freq.get(term, 0)
-            idf = math.log((n_docs - df + 0.5) / (df + 0.5) + 1)
+            d = df.get(term, 0)
+            idf = math.log((n_docs - d + 0.5) / (d + 0.5) + 1)
             tf = term_freq[term]
             score += idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * len(tokens) / avg_len))
         if score > 0:

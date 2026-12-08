@@ -21,7 +21,7 @@ jobs:
       - name: Ping health endpoint
         run: |
           for i in 1 2 3; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 https://eaios.onrender.com/api/health || echo "000")
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 https://k-os.onrender.com/api/health || echo "000")
             echo "attempt $i → HTTP $code"
             [ "$code" = "200" ] && exit 0
             sleep 20

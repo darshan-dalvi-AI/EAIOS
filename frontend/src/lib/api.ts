@@ -3,7 +3,7 @@
    Demo mode: identical shapes served from mock.ts with realistic latency. */
 import { useOS } from "../store";
 import type { Citation, Doc, GraphEdge, GraphNode, SessionUser, TraceInfo, WorkflowDef, WorkflowRunInfo } from "../types";
-import { DB_SCHEMA, DOCS, MOCK_GRAPH, MOCK_TRACES, MOCK_USERS, MOCK_WORKFLOWS, mockAnalyze, mockChart, mockChat, mockMinutes, mockRunWorkflow, mockSQL } from "./mock";
+import { DB_SCHEMA, DOCS, MEMORIES as SAMPLE_MEMORIES, MOCK_GRAPH, MOCK_TRACES, MOCK_USERS, MOCK_WORKFLOWS, mockAnalyze, mockChart, mockChat, mockMinutes, mockRunWorkflow, mockSQL } from "./mock";
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -198,6 +198,45 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 }
 
+/* ── live status ── */
+export interface HealthInfo {
+  status: string;
+  version: string;
+  database?: string;
+  llm?: {
+    provider: string;
+    configured_model: string | null;
+    answering_model: string | null;
+    /** ok | degraded | unknown (no call yet) | mock (no model configured) */
+    state: string;
+    last_error: string | null;
+    last_call_at: string | null;
+  };
+}
+
+export async function apiHealth(): Promise<HealthInfo | null> {
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    return res.ok ? ((await res.json()) as HealthInfo) : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ── what the assistant remembers about me ── */
+export interface MemoryItem { id: string; kind: string; content: string; created_at: string }
+
+export async function apiMyMemories(): Promise<MemoryItem[]> {
+  const { live, token } = useOS.getState();
+  if (live && token) return request<MemoryItem[]>("/me/memories");
+  return SAMPLE_MEMORIES;
+}
+
+export async function apiForgetMemory(id: string): Promise<void> {
+  const { live, token } = useOS.getState();
+  if (live && token) await request<void>(`/me/memories/${id}`, { method: "DELETE" });
+}
+
 export async function ping(): Promise<boolean> {
   try {
     const controller = new AbortController();
@@ -303,6 +342,7 @@ export interface StreamMeta {
   plan: string[];
   citations: Citation[];
   confidence: number;
+  degraded?: boolean;
 }
 
 async function streamMock(
@@ -530,6 +570,9 @@ export interface ModelConfig {
   openai_base_url: string;
   openai_key_set: boolean;
   vector_backend: string;
+  /** Model choice is deployment-wide; only a platform owner may change it. */
+  can_change_model?: boolean;
+  openai_fallback_models?: string[];
 }
 
 const DEMO_CONFIG: ModelConfig = {

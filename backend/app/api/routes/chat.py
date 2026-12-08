@@ -135,12 +135,20 @@ def send_stream(body: ChatIn, db: Session = Depends(get_db), user: User = Depend
     db.commit()
 
     start_trace(text, user=user.email, kind="chat")
+    # The streaming route is the one the Chat app uses, and it never reset or
+    # reported this flag — so the person reading an extractive fallback had no
+    # way to know the AI model had not written it.
+    provider.reset_llm_degraded()
     try:
         result = Orchestrator(db, user).handle(text, force_agent=body.agent, thread_id=conv.id)
         end_trace("ok")
     except Exception:
         end_trace("error")
         raise
+    # Either a configured model failed, or none is configured — in both cases
+    # the words on screen were extracted from documents, not written by a
+    # model, and the reader is entitled to know which.
+    degraded = provider.llm_degraded() or provider.get_llm().name == "mock"
 
     _record_usage(db, user, text, result.answer)
     reply = Message(
@@ -158,6 +166,7 @@ def send_stream(body: ChatIn, db: Session = Depends(get_db), user: User = Depend
         "type": "meta", "conversation_id": conv.id, "agent": result.agent,
         "plan": result.plan, "confidence": result.confidence,
         "citations": [c.model_dump() for c in result.citations],
+        "degraded": degraded,
     }
 
     def gen():

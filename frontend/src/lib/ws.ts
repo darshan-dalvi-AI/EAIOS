@@ -9,6 +9,16 @@ let pingTimer: number | null = null;
 let retryTimer: number | null = null;
 let retryDelay = 1000;
 let wantOpen = false;
+/* Consecutive attempts that were refused before ever opening.
+ *
+ * A refused handshake (expired token, deleted workspace) closes without
+ * onopen ever firing, and the loop used to back off to 15s and try again
+ * forever — production logs showed one tab doing exactly that every ~17s for
+ * hours. A dropped connection that HAD opened is different and keeps
+ * retrying: that is a network blip, and it heals. */
+let refusedInARow = 0;
+const MAX_REFUSALS = 6;
+let resumeArmed = false;
 
 type WsEvent =
   | { type: "presence"; users: PresenceUser[] }
@@ -118,7 +128,10 @@ export function connectRealtime(): void {
   const ws = new WebSocket(`${proto}://${window.location.host}/api/ws?token=${encodeURIComponent(token)}`);
   socket = ws;
 
+  let opened = false;
   ws.onopen = () => {
+    opened = true;
+    refusedInARow = 0;
     retryDelay = 1000;
     useOS.getState().setWsConnected(true);
     pingTimer = window.setInterval(() => ws.readyState === ws.OPEN && ws.send("ping"), 25000);
@@ -131,6 +144,23 @@ export function connectRealtime(): void {
     const os = useOS.getState();
     os.setWsConnected(false);
     os.setOnline([]);
+    if (!opened) refusedInARow += 1;
+    if (refusedInARow >= MAX_REFUSALS) {
+      // Stop hammering. Try once more when the person comes back to the tab —
+      // by then they may have signed in again, or the server recovered.
+      if (!resumeArmed) {
+        resumeArmed = true;
+        document.addEventListener("visibilitychange", function resume() {
+          if (document.visibilityState !== "visible") return;
+          document.removeEventListener("visibilitychange", resume);
+          resumeArmed = false;
+          refusedInARow = 0;
+          retryDelay = 1000;
+          if (wantOpen) connectRealtime();
+        });
+      }
+      return;
+    }
     if (wantOpen && os.live && os.token) {
       retryTimer = window.setTimeout(() => {
         retryTimer = null;
@@ -144,6 +174,7 @@ export function connectRealtime(): void {
 
 export function disconnectRealtime(): void {
   wantOpen = false;
+  refusedInARow = 0;   // a fresh sign-in starts with a clean slate
   if (retryTimer) window.clearTimeout(retryTimer);
   retryTimer = null;
   socket?.close();

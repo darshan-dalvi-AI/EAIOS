@@ -119,6 +119,10 @@ export interface ChatMsg {
   plan?: string[];
   citations?: Citation[];
   confidence?: number;
+  /** No AI model wrote this answer — it was extracted from the documents.
+   *  Either the configured model refused or none is configured. Shown, never
+   *  hidden: an extract presented as a generated answer misleads the reader. */
+  degraded?: boolean;
   streaming?: boolean;
 }
 

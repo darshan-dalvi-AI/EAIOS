@@ -11,7 +11,7 @@
 > employee), a first-run setup guide for new company admins, workspace suspend/delete controls, and
 > installable as a native-feeling app (PWA) on Windows, macOS, Android and iOS.
 
-Live demo: https://eaios.onrender.com (demo logins on the login screen; runs in demo mode with
+Live demo: https://k-os.onrender.com (demo logins on the login screen; runs in demo mode with
 no backend as well). Source: https://github.com/darshan-dalvi-AI/EAIOS
 
 ## What it does
