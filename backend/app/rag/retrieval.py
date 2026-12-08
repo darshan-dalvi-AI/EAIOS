@@ -20,13 +20,14 @@ from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Chunk, Document
-from app.rag.embeddings import embed_query
+from app.rag.embeddings import embed_query, embed_texts
 from app.rag.vectorstore import get_vectorstore
 
 TOKEN = re.compile(r"[a-z0-9]+")
 MAX_CORPUS = 5000      # chunks scored in-process per query
 PREFILTER_TERMS = 8    # query terms considered when narrowing a large corpus
 RRF_K = 60
+BACKFILL_PER_QUERY = 400  # missing vectors rebuilt per query (after a redeploy)
 
 # Words that match nearly every chunk. In a large corpus they would flood the
 # shortlist and push the chunks that actually answer the question out of it.
@@ -59,7 +60,14 @@ def hybrid_search(db: Session, query: str, k: int = 6) -> list[Retrieved]:
     if not total:
         return []
 
-    vector_ids = [hit_id for hit_id, _score, _payload in get_vectorstore().search(embed_query(query), k=k * 3)]
+    store = get_vectorstore()
+    qvec = embed_query(query)
+    # A store that can be told which chunks to consider is searched among the
+    # caller's own candidates (below). One that cannot (Qdrant) is filtered by
+    # workspace and searched first, so its hits can widen a large shortlist.
+    vector_ids: list[str] = []
+    if not getattr(store, "scoped_by_ids", False):
+        vector_ids = [cid for cid, _s, _p in store.search(qvec, k=k * 3, org_id=db.info.get("org_id"))]
 
     if total <= MAX_CORPUS:
         rows = db.execute(select(*_COLS)).all()
@@ -71,6 +79,16 @@ def hybrid_search(db: Session, query: str, k: int = 6) -> list[Retrieved]:
     if not rows:
         return []
     by_id = {r[0]: r for r in rows}
+    if getattr(store, "scoped_by_ids", False):
+        # Rebuild vectors lost with the container, lexically promising chunks
+        # first and a bounded number per query; the rest follow on later ones.
+        ranked = set(lexical_rank[:BACKFILL_PER_QUERY])
+        prioritized = [by_id[c] for c in lexical_rank[:BACKFILL_PER_QUERY]] + [r for r in rows if r[0] not in ranked]
+        try:
+            store.ensure(prioritized, embed_texts, limit=BACKFILL_PER_QUERY)
+        except Exception:  # noqa: BLE001 — lexical ranking still answers
+            pass
+        vector_ids = [cid for cid, _s, _p in store.search(qvec, k=k * 3, among=by_id.keys())]
     vector_rank = [cid for cid in vector_ids if cid in by_id]
 
     # Reciprocal Rank Fusion

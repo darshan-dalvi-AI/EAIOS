@@ -58,7 +58,8 @@ def ingest_document(doc_id: str, path: str) -> None:
                 ids=[c.id for c in records],
                 vectors=vectors,
                 payloads=[
-                    {"doc_id": doc_id, "section": c.section, "page": c.page, "preview": c.text[:160]}
+                    {"doc_id": doc_id, "org_id": doc.org_id, "section": c.section, "page": c.page,
+                     "preview": c.text[:160]}
                     for c in records
                 ],
             )
