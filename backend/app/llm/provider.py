@@ -9,6 +9,7 @@ The mock engine is genuinely grounded: it extracts and ranks sentences from the
 retrieved context, so RAG demos show real citations without any model running."""
 import logging
 import re
+import threading
 import time
 
 from app.core.config import settings
@@ -121,18 +122,82 @@ class OpenAILLM:
         else:
             self.name = "openai-compatible"
 
+    # The model that last answered, shared across instances so a provider
+    # rebuilt by reset_llm() does not have to rediscover it.
+    _preferred: str | None = None
+    _preferred_since = 0.0
+    _PRIMARY_RETRY_SECONDS = 600
+    _lock = threading.Lock()
+
+    def chain(self) -> list[str]:
+        """Models to try, in order, deduplicated.
+
+        The configured model goes first — but once a fallback has had to
+        answer, it is tried first for ten minutes so that every request is not
+        paying for a refusal before reaching the model that works. After that
+        the primary gets another chance, so a temporary outage heals itself.
+        """
+        fallbacks = [m.strip() for m in settings.OPENAI_FALLBACK_MODELS.split(",") if m.strip()]
+        if not fallbacks and self.name == "openrouter":
+            # A deployment configured before fallbacks existed still deserves
+            # to keep answering. One general model as a last resort.
+            fallbacks = ["openai/gpt-4o-mini"]
+        # A ":free" variant is the first thing a provider withdraws, and the
+        # paid id of the same model is the closest substitute there is — same
+        # weights, same behaviour. Observed: the free Llama 3.3 70B was refused
+        # for months while the paid one answered in under half a second.
+        derived = [self.model[: -len(":free")]] if self.model.endswith(":free") else []
+        order = [self.model, *derived, *fallbacks]
+        with OpenAILLM._lock:
+            pref, since = OpenAILLM._preferred, OpenAILLM._preferred_since
+        if pref and pref != self.model and pref in order \
+                and time.time() - since < self._PRIMARY_RETRY_SECONDS:
+            order = [pref, *[m for m in order if m != pref]]
+        seen: set[str] = set()
+        return [m for m in order if not (m in seen or seen.add(m))]
+
     def complete(self, system: str, prompt: str) -> str:
+        """Answer with the first model in the chain that accepts the request."""
+        last_exc: Exception | None = None
+        for model in self.chain():
+            try:
+                text = self.complete_one(model, system, prompt)
+            except Exception as exc:  # noqa: BLE001 — classified, then the next model is tried
+                kind = classify_failure(exc)
+                log.warning("model %s refused (%s) — trying the next", model, kind)
+                last_exc = exc
+                # Every model shares one key. A rejected credential will be
+                # rejected for all of them; trying the rest only adds latency.
+                if kind == "credential_rejected" and model != self.model:
+                    break
+                continue
+            with OpenAILLM._lock:
+                if model != self.model:
+                    if OpenAILLM._preferred != model:
+                        log.warning("answering with fallback model %s (primary %s refused)",
+                                    model, self.model)
+                    OpenAILLM._preferred, OpenAILLM._preferred_since = model, time.time()
+                elif OpenAILLM._preferred is not None:
+                    log.info("primary model %s is answering again", model)
+                    OpenAILLM._preferred = None
+            self.last_model = model
+            return text
+        assert last_exc is not None
+        raise last_exc
+
+    def complete_one(self, model: str, system: str, prompt: str) -> str:
+        """One request to one model. No fallback — the Model Arena relies on that."""
         import httpx
 
         headers = {"Authorization": f"Bearer {settings.OPENAI_API_KEY}"}
         if self.name == "openrouter":  # attribution headers OpenRouter recommends
-            headers["HTTP-Referer"] = "https://eaios.onrender.com"
+            headers["HTTP-Referer"] = public_url()
             headers["X-Title"] = "K-OS"
         r = httpx.post(
             f"{self.base_url}/chat/completions",
             headers=headers,
             json={
-                "model": self.model,
+                "model": model,
                 "temperature": settings.TEMPERATURE,
                 # Without a ceiling a single request can generate — and bill
                 # for — an unbounded response.
@@ -142,7 +207,82 @@ class OpenAILLM:
             timeout=60,
         )
         r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"].strip()
+        body = r.json()
+        # OpenRouter can answer 200 with an error object instead of choices
+        # when an upstream provider fails mid-request.
+        if "choices" not in body or not body["choices"]:
+            raise RuntimeError(f"no choices in response: {str(body.get('error', body))[:200]}")
+        return (body["choices"][0]["message"].get("content") or "").strip()
+
+
+def public_url() -> str:
+    """This deployment's public address, for attribution headers and links."""
+    import os
+
+    return (os.environ.get("PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL")
+            or "https://k-os.onrender.com").rstrip("/")
+
+
+def classify_failure(exc: Exception) -> str:
+    """Name what went wrong with a model call, in terms an operator can act on.
+
+    The old error text said "the credential may be expired" for every refusal,
+    which sent a diagnosis in the wrong direction for months: the key was
+    fine, the model id behind it had been withdrawn.
+    """
+    try:
+        import httpx
+    except ImportError:  # pragma: no cover
+        return "unknown"
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code in (401, 403):
+            return "credential_rejected"
+        if code == 402:
+            return "out_of_credits"
+        if code in (404, 400, 422):
+            return "model_unavailable"
+        if code in (408, 429):
+            return "rate_limited"
+        if code >= 500:
+            return "provider_error"
+        return f"http_{code}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "timeout"
+    if isinstance(exc, httpx.TransportError):
+        return "unreachable"
+    return "unknown"
+
+
+# ── What the model layer is actually doing ───────────────────────────────
+# Recorded from real calls, never from a probe. The platform's health check
+# requests /api/health every few seconds; a probe there would spend credits
+# and rate limit on nothing. A real call is the only honest evidence anyway.
+_status_lock = threading.Lock()
+_status: dict = {"state": "unknown", "model": None, "error": None, "at": None}
+
+
+def record_call(ok: bool, model: str | None, error: str | None = None) -> None:
+    with _status_lock:
+        _status.update(state="ok" if ok else "degraded", model=model, error=None if ok else error,
+                       at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+
+
+def llm_status() -> dict:
+    """For /api/health: configured vs. actually answering, and why not."""
+    llm = get_llm()
+    with _status_lock:
+        snap = dict(_status)
+    if llm.name == "mock":
+        snap.update(state="mock", model=None)
+    return {
+        "provider": llm.name,
+        "configured_model": getattr(llm, "model", None),
+        "answering_model": snap["model"],
+        "state": snap["state"],          # ok | degraded | unknown (no call yet) | mock
+        "last_error": snap["error"],
+        "last_call_at": snap["at"],
+    }
 
 
 class AnthropicLLM:
@@ -299,12 +439,19 @@ def _mark_degraded() -> None:
 
 def safe_complete(system: str, prompt: str) -> str:
     """Never let a provider outage break the request path — degrade to mock."""
+    llm = get_llm()
+    if llm.name == "mock":
+        return llm.complete(system, prompt)
     try:
-        return get_llm().complete(system, prompt)
+        text = llm.complete(system, prompt)
     except Exception as exc:  # noqa: BLE001
-        log.warning("LLM call failed (%s) — falling back to mock", exc)
+        kind = classify_failure(exc)
+        log.warning("LLM call failed (%s: %s) — falling back to mock", kind, exc)
+        record_call(False, None, kind)
         _mark_degraded()
         return MockLLM().complete(system, prompt)
+    record_call(True, getattr(llm, "last_model", None) or getattr(llm, "model", None))
+    return text
 
 
 def complete_with(model: str, system: str, prompt: str) -> str:
@@ -318,9 +465,10 @@ def complete_with(model: str, system: str, prompt: str) -> str:
     if active.name == "mock" or not settings.OPENAI_API_KEY:
         base = MockLLM().complete(system, prompt)
         return f"[{model}] {base}"
-    candidate = OpenAILLM()
-    candidate.model = model
-    return candidate.complete(system, prompt)
+    # complete_one, not complete: the Arena compares the model you named, so a
+    # refusal must be reported as a refusal — silently answering with a
+    # fallback would put the wrong model's words under the right model's name.
+    return OpenAILLM().complete_one(model, system, prompt)
 
 
 # Every label an agent uses to introduce the actual ask. Longest first, so

@@ -60,5 +60,25 @@ def public_message(exc: Exception, context: str = "") -> tuple[str, str]:
         if 0 < len(intended) <= 240 and "\n" not in intended:
             return intended, ref
 
-    friendly = _FRIENDLY.get(type(exc).__name__, "Something went wrong while completing this action.")
+    friendly = _STATUS_FRIENDLY.get(_status_of(exc)) or _FRIENDLY.get(
+        type(exc).__name__, "Something went wrong while completing this action.")
     return f"{friendly} (reference {ref})", ref
+
+
+# One message for every HTTP refusal used to read "the credential may be
+# expired". For months that pointed at a working API key while the real cause
+# was a withdrawn model id. Say which refusal it actually was.
+_STATUS_FRIENDLY = {
+    401: "The external service rejected the credential. Check the API key.",
+    403: "The external service rejected the credential. Check the API key.",
+    402: "The external service account is out of credits.",
+    404: "That model is not available from the provider. Choose another model.",
+    400: "The provider refused the request — usually an unavailable model id.",
+    429: "The external service is rate-limiting requests. Try again shortly.",
+}
+
+
+def _status_of(exc: Exception) -> int | None:
+    response = getattr(exc, "response", None)
+    code = getattr(response, "status_code", None)
+    return code if isinstance(code, int) else None

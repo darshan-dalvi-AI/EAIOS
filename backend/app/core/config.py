@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
     DATABASE_URL: str = "sqlite:///./eaios.db"
+    # Production refuses SQLite unless this is set — see verify_production_secrets.
+    ALLOW_SQLITE_IN_PRODUCTION: bool = False
     QDRANT_URL: str = ""            # empty → in-memory vector store
     REDIS_URL: str = ""
 
@@ -24,6 +26,11 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str = ""
     OPENAI_MODEL: str = "gpt-4o-mini"
     OPENAI_BASE_URL: str = "https://api.openai.com/v1"  # any OpenAI-compatible endpoint (Groq, vLLM…)
+    # Tried in order when OPENAI_MODEL is refused (retired id, free tier
+    # withdrawn, provider outage). Comma-separated. Without this, one retired
+    # model id silently downgraded every answer to the extractive fallback for
+    # months while /api/health kept reporting the provider as configured.
+    OPENAI_FALLBACK_MODELS: str = ""
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-sonnet-4-5"
 
@@ -212,6 +219,18 @@ def verify_production_secrets(s: "Settings") -> list[str]:
         )
     if s.CORS_ORIGINS.strip() == "*":
         problems.append("CORS_ORIGINS must not be '*' in production.")
+    # The default DATABASE_URL is a SQLite file inside the working directory.
+    # On a container platform that directory is rebuilt on every deploy, so
+    # every account, workspace and document vanishes each time code ships —
+    # and nothing errors, because a fresh empty database is a perfectly valid
+    # database. That happened: a service was moved to a new name without its
+    # DATABASE_URL, and users discovered it by finding their logins gone.
+    if s.DATABASE_URL.strip().lower().startswith("sqlite") and not s.ALLOW_SQLITE_IN_PRODUCTION:
+        problems.append(
+            "DATABASE_URL is SQLite. On a container host that file is wiped on every "
+            "deploy, taking every account with it. Point DATABASE_URL at PostgreSQL, "
+            "or set ALLOW_SQLITE_IN_PRODUCTION=1 if this machine has a persistent disk."
+        )
     return problems
 
 

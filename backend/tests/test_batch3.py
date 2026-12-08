@@ -111,7 +111,9 @@ def test_meeting_minutes_and_save_to_knowledge():
 
 
 # ── model arena ──────────────────────────────────────────────────────────
-def test_compare_is_admin_only_and_returns_two_results():
+def test_compare_is_owner_only_and_returns_two_results(monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "PLATFORM_OWNER_EMAILS", "admin@eaios.dev")
     with client() as c:
         admin = _headers(c)
         c.post("/api/auth/register",

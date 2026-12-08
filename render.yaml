@@ -3,12 +3,17 @@
 # After the first deploy, set OPENAI_API_KEY (OpenRouter key from
 # https://openrouter.ai/keys) in the service's Environment tab for real
 # answers; without it the platform runs on the deterministic mock LLM
-# (still fully demoable). The default model below is OpenRouter's free
-# Llama 3.3 70B tier ($0; can 429 at peak — add credits for paid models).
+# (still fully demoable). The default model is the paid Llama 3.3 70B id —
+# OpenRouter's ":free" variants were withdrawn from this account and every
+# answer silently degraded for months. Fallbacks below take over if it fails.
 #
-# Free-plan notes: the service sleeps after ~15 min idle (first request then
-# takes ~1 min) and the SQLite database is ephemeral — SEED_ON_START=1
-# repopulates the demo corpus automatically on every fresh boot.
+# DATABASE: set DATABASE_URL to PostgreSQL (e.g. Supabase). Production refuses
+# to start on the default SQLite file, because on this platform that file is
+# wiped on every deploy — which once deleted every account without an error.
+#
+# Free-plan note: the service sleeps after ~15 min idle (first request then
+# takes ~1 min). SEED_ON_START=1 seeds the demo corpus into an EMPTY database
+# only; it never touches one that already has documents.
 
 services:
   - type: web
@@ -21,6 +26,14 @@ services:
     envVars:
       - key: SECRET_KEY
         generateValue: true
+      # Durable storage. All three are secrets: paste them in the dashboard.
+      # Missing DATABASE_URL is what wiped every account in August 2026.
+      - key: DATABASE_URL
+        sync: false            # postgresql://… (Supabase session pooler)
+      - key: SUPABASE_URL
+        sync: false            # https://<ref>.supabase.co — uploaded files
+      - key: SUPABASE_SERVICE_KEY
+        sync: false            # service_role key — server-side only
       - key: SEED_ON_START
         value: "1"
       - key: RATE_LIMIT_ENABLED
@@ -32,18 +45,23 @@ services:
       - key: OPENAI_BASE_URL
         value: https://openrouter.ai/api/v1
       - key: OPENAI_MODEL
-        value: meta-llama/llama-3.3-70b-instruct:free
+        value: meta-llama/llama-3.3-70b-instruct
+      # Tried in order if the model above is refused. Verified answering on
+      # this key, Dec 2026. The Model Arena (platform owner only) tests others.
+      - key: OPENAI_FALLBACK_MODELS
+        value: openai/gpt-4o-mini,deepseek/deepseek-chat,qwen/qwen-2.5-72b-instruct
       - key: TEMPERATURE
         value: "0.3"
       - key: OPENAI_API_KEY
         sync: false            # paste your OpenRouter key in the dashboard (never committed)
       # Platform owner(s) — comma-separated emails that unlock Admin →
-      # Workspaces (list / suspend / delete ANY company workspace).
-      # Leave blank to disable that console entirely.
+      # Workspaces (list / suspend / delete ANY company workspace) and the
+      # deployment-wide AI model controls. Workspace admins cannot reach
+      # either. Leave blank to disable both entirely.
       - key: PLATFORM_OWNER_EMAILS
         sync: false
       # Enables fail-closed checks: refuses to boot with the default
-      # SECRET_KEY and hides the API docs.
+      # SECRET_KEY or a SQLite database, and hides the API docs.
       - key: ENVIRONMENT
         value: production
       # Keep-alive. Render's free tier suspends a service after ~15 minutes
@@ -92,6 +110,6 @@ services:
         sync: false            # e.g. "K-OS <noreply@yourdomain.com>"
       # Sign in with Google — verifies the address without any email at all.
       # Create an OAuth client at https://console.cloud.google.com/apis/credentials
-      # and add https://eaios.onrender.com as an authorised JavaScript origin.
+      # and add https://k-os.onrender.com as an authorised JavaScript origin.
       - key: GOOGLE_CLIENT_ID
         sync: false

@@ -75,3 +75,24 @@ require_admin = require_role("admin")
 # HR shares the people-management surface (hire/manage staff) but NOT system
 # config (model keys, etc.), which stays admin-only.
 require_admin_or_hr = require_role("admin", "hr")
+
+
+def require_platform_owner(user: User = Depends(require_verified)) -> User:
+    """For anything that changes the deployment itself, not one workspace.
+
+    "admin" is a WORKSPACE role. Every self-serve signup and every anonymous
+    demo visitor is the admin of their own workspace, so `require_admin` is
+    the right guard for that workspace's users and documents and exactly the
+    wrong guard for shared process state. The model switch was behind it:
+    any stranger could repoint OPENAI_BASE_URL at their own server and
+    receive every tenant's prompts — retrieved document text included — along
+    with the platform's API key in the Authorization header.
+
+    Closed when PLATFORM_OWNER_EMAILS is unset, so the fail-safe direction is
+    "nobody", never "everybody".
+    """
+    if not settings.is_platform_owner(user.email):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the platform owner can change the AI model for this deployment.")
+    return user

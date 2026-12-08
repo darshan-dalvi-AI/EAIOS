@@ -392,13 +392,25 @@ def health():
     """
     info: dict = {"status": "ok", "version": settings.VERSION}
     try:
-        from app.llm.provider import get_llm
+        from app.llm.provider import get_llm, llm_status
 
         llm = get_llm()
         info["llm_provider"] = llm.name
         info["llm_model"] = getattr(llm, "model", None)
+        # What is configured is not the same as what answers. This endpoint
+        # reported "openrouter" for months while every answer came from the
+        # extractive fallback. `llm.state` is taken from real calls.
+        info["llm"] = llm_status()
     except Exception:  # noqa: BLE001 — never let provider detection fail the probe
         info["llm_provider"] = "initialising"
+    try:
+        from app.core.database import engine
+
+        # Name only — no query, no URL. Enough to see at a glance that the
+        # deployment is on durable storage rather than a container-local file.
+        info["database"] = engine.dialect.name
+    except Exception:  # noqa: BLE001
+        pass
     return info
 
 

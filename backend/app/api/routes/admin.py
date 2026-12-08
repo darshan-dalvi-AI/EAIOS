@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import errors
-from app.api.deps import get_db, require_admin
+from app.api.deps import get_db, require_admin, require_platform_owner
 from app.core.config import settings
 from app.models import AgentRun, AuditLog, Chunk, Conversation, Document, Message, User
 from app.rag.vectorstore import get_vectorstore
@@ -51,6 +51,11 @@ def model_config(admin: User = Depends(require_admin)):
         "ollama_model": settings.OLLAMA_MODEL,
         "openai_model": settings.OPENAI_MODEL,
         "openai_key_set": bool(settings.OPENAI_API_KEY),
+        "openai_fallback_models": [m.strip() for m in settings.OPENAI_FALLBACK_MODELS.split(",") if m.strip()],
+        # Model choice is deployment-wide, so only the platform owner may
+        # change it. The interface reads this to show a read-only view to
+        # everyone else instead of controls that answer 403.
+        "can_change_model": settings.is_platform_owner(admin.email),
         "anthropic_model": settings.ANTHROPIC_MODEL,
         "anthropic_key_set": bool(settings.ANTHROPIC_API_KEY),
         "temperature": settings.TEMPERATURE,
@@ -70,7 +75,8 @@ class ModelIn(BaseModel):
 
 
 @router.post("/model")
-def set_model(body: ModelIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+def set_model(body: ModelIn, db: Session = Depends(get_db),
+              admin: User = Depends(require_platform_owner)):
     """Hot-swap the AI model without a restart — powers Settings → AI Model.
 
     With OpenRouter as OPENAI_BASE_URL, one key serves GPT, Claude, Gemini,
@@ -105,7 +111,8 @@ class CompareIn(BaseModel):
 
 
 @router.post("/compare")
-def compare_models(body: CompareIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+def compare_models(body: CompareIn, db: Session = Depends(get_db),
+                   admin: User = Depends(require_platform_owner)):
     """Run the same prompt against two models in parallel (via the active
     OpenAI-compatible endpoint — one OpenRouter key covers all families)
     and return both answers with latency. Powers Settings → Model Arena."""

@@ -32,7 +32,9 @@ def test_openrouter_provider_naming(monkeypatch):
 
 
 # ── runtime model switching ──────────────────────────────────────────────
-def test_admin_model_switch_and_reset():
+def test_admin_model_switch_and_reset(monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "PLATFORM_OWNER_EMAILS", "admin@eaios.dev")
     with client() as c:
         headers = _headers(c)
         r = c.post("/api/admin/model",
@@ -62,7 +64,9 @@ def test_model_switch_requires_admin():
         assert r.status_code == 403
 
 
-def test_model_switch_validation():
+def test_model_switch_validation(monkeypatch):
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "PLATFORM_OWNER_EMAILS", "admin@eaios.dev")
     with client() as c:
         headers = _headers(c)
         assert c.post("/api/admin/model", json={"provider": "banana"}, headers=headers).status_code == 422

@@ -83,8 +83,14 @@ def test_a_chunk_written_mid_swap_does_not_fail_the_request(strict_foreign_keys)
         if done["once"] or "DELETE FROM documents" not in statement:
             return
         done["once"] = True
+        # Scoped to THIS workspace. Unscoped, it picked whichever sample
+        # document the database returned first — after other tests had run in
+        # the same process that was often another tenant's, which is not being
+        # deleted, so the planted chunk rightly survived and the test failed
+        # for a reason that had nothing to do with the code under test.
         row = cursor.execute(
-            "SELECT id, org_id FROM documents WHERE tags LIKE '%sample%' LIMIT 1").fetchone()
+            "SELECT id, org_id FROM documents WHERE tags LIKE '%sample%' AND org_id = ? LIMIT 1",
+            (oid,)).fetchone()
         if row is None:                       # nothing to race against
             return
         cursor.execute(
