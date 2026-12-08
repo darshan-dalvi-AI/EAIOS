@@ -18,6 +18,9 @@ openpyxl>=3.1
 qdrant-client>=1.9
 redis>=5.0
 psycopg2-binary>=2.9
+# psycopg 3. Production's DATABASE_URL names the postgresql+psycopg driver;
+# without this line every deploy died on import (No module named 'psycopg').
+psycopg[binary]>=3.1
 
 # Testing
 pytest>=8.0

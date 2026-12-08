@@ -40,7 +40,47 @@ def best_effort(db: Session, what: str):
     except Exception as exc:  # noqa: BLE001 — the point is that this is optional
         _log.warning("%s failed (continuing): %s", what, exc)
 
-_is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+def _importable(module: str) -> bool:
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def resolve_database_url(url: str) -> str:
+    """Return a URL this process can actually open.
+
+    Production went down on exactly this: DATABASE_URL named the
+    ``postgresql+psycopg`` driver (psycopg 3), the image only shipped psycopg2,
+    and every deploy died on import with ``No module named 'psycopg'`` while
+    the host kept serving an old build. The tests never saw it because they
+    run on SQLite.
+
+    So: accept ``postgres://`` (what Supabase and Heroku hand out, and what
+    SQLAlchemy rejects), and if the requested PostgreSQL driver is missing but
+    the other one is installed, use that one and say so in the log. Both
+    speak the same protocol to the same server.
+    """
+    url = url.strip()
+    if url.startswith("postgres://"):
+        url = "postgresql://" + url[len("postgres://"):]
+    scheme, sep, rest = url.partition("://")
+    if not sep or not scheme.startswith("postgresql"):
+        return url
+    wanted = scheme.split("+", 1)[1] if "+" in scheme else "psycopg2"
+    if wanted not in ("psycopg", "psycopg2") or _importable(wanted):
+        return url
+    for alt in ("psycopg", "psycopg2"):
+        if alt != wanted and _importable(alt):
+            _log.warning("DATABASE_URL asks for the %s driver, which is not installed; using %s", wanted, alt)
+            return f"postgresql+{alt}://{rest}"
+    return url
+
+
+DATABASE_URL = resolve_database_url(settings.DATABASE_URL)
+_is_sqlite = DATABASE_URL.startswith("sqlite")
 
 # Pool sizing is bounded by what the *server* will accept, not by what the app
 # would like. Supabase's pooler allows 15 session-mode clients on the free tier;
@@ -62,7 +102,7 @@ _pool_size = int(os.environ.get("DB_POOL_SIZE", "5"))
 _max_overflow = int(os.environ.get("DB_MAX_OVERFLOW", "5"))
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    DATABASE_URL,
     connect_args={"check_same_thread": False, "timeout": 15} if _is_sqlite else {},
     pool_pre_ping=True,
     pool_size=5 if _is_sqlite else _pool_size,
