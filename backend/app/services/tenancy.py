@@ -122,6 +122,50 @@ def stats(db: Session, org_id: str) -> dict:
     }
 
 
+def _adopt_strays(db: Session, org_id: str) -> int:
+    """Pull rows that hang off this workspace but don't carry its org_id into it.
+
+    Deleting by ``org_id`` misses any row written without the stamp (older
+    code, or a background path with no tenant context) that still points at
+    one of this workspace's users, documents or conversations. That row then
+    blocks the parent's DELETE on a foreign key. Observed in production: the
+    demo sweep logged "swept 0 of 5" every minute for days, because one
+    ``agent_runs`` row per workspace referenced a demo user with a NULL org_id,
+    and expired demo data was never removed.
+
+    Walks the foreign keys from the models, re-stamping descendants until
+    nothing changes, so the ordinary children-first delete then takes them.
+    Nullable references from elsewhere (an assignee) are cleared instead.
+    """
+    from sqlalchemy import update
+
+    from app.core.database import Base
+
+    tenant = {t.name: t for t in Base.metadata.tables.values() if "org_id" in t.columns}
+    moved = 0
+    for _ in range(6):                       # depth of the deepest chain, with margin
+        changed = 0
+        for child in tenant.values():
+            for col in child.columns:
+                for fk in col.foreign_keys:
+                    parent = fk.column.table
+                    if parent.name not in tenant or parent.name == child.name:
+                        continue
+                    owned = select(fk.column).where(parent.c.org_id == org_id)
+                    stray = (col.in_(owned)) & (child.c.org_id.is_distinct_from(org_id))
+                    if col.nullable and parent.name == "users":
+                        r = db.execute(update(child).where(stray).values({col.name: None}))
+                    else:
+                        r = db.execute(update(child).where(stray).values(org_id=org_id))
+                    changed += r.rowcount or 0
+        moved += changed
+        if not changed:
+            break
+    if moved:
+        log.warning("workspace %s: adopted %d stray row(s) before deletion", org_id, moved)
+    return moved
+
+
 def delete_org(db: Session, org: Organization) -> dict:
     """Permanently delete a workspace and everything inside it.
 
@@ -157,7 +201,9 @@ def delete_org(db: Session, org: Organization) -> dict:
         except Exception as exc:  # noqa: BLE001 — storage cleanup is best-effort
             log.warning("storage cleanup for org %s failed: %s", org_id, exc)
 
-        # 2. Rows, children before parents.
+        # 2. Rows, children before parents — after re-stamping any row that
+        #    references this workspace without carrying its org_id.
+        _adopt_strays(db, org_id)
         for model in _DELETE_ORDER:
             result = db.execute(delete(model).where(model.org_id == org_id))
             if result.rowcount:
