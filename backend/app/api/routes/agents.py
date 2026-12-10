@@ -27,7 +27,16 @@ def list_agents(user: User = Depends(get_current_user)):
 
 @router.get("/runs", response_model=list[AgentRunOut])
 def recent_runs(limit: int = 50, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    return db.scalars(select(AgentRun).order_by(AgentRun.created_at.desc()).limit(min(limit, 200))).all()
+    """Recent agent activity in the workspace. Everyone sees that agents ran;
+    only the person who asked sees what they asked and what came back — a
+    run's input is someone's chat question, and its output the answer."""
+    rows = db.scalars(select(AgentRun).order_by(AgentRun.created_at.desc()).limit(min(limit, 200))).all()
+    return [
+        AgentRunOut(id=r.id, agent=r.agent, status=r.status, duration_ms=r.duration_ms, created_at=r.created_at,
+                    input=r.input if r.user_id == user.id else "",
+                    output=r.output if r.user_id == user.id else "")
+        for r in rows
+    ]
 
 
 @router.post("/sql", response_model=SQLOut)

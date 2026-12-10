@@ -36,6 +36,10 @@ def flag_pii(db: Session, user_id: str | None, source: str, entities: list[str],
     try:
         from app.core.events import hub
 
-        hub.publish("security.pii", source=source, entities=entities[:5], user_id=user_id)
+        from app.models import User
+
+        who = db.get(User, user_id) if user_id else None
+        hub.publish("security.pii", org_id=who.org_id if who else None, only_user=user_id,
+                    source=source, entities=entities[:5], user_id=user_id)
     except Exception:  # noqa: BLE001 — the audit row is the contract; the event is best-effort
         pass

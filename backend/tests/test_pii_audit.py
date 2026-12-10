@@ -70,7 +70,7 @@ def test_graph_relate_flags_pii_access():
         assert any("Maya Iyer" in f["entities"] for f in flagged)
 
         # security event surfaced on the realtime feed (REST replay)
-        events = c.get("/api/events/recent").json()
+        events = c.get("/api/events/recent", headers=h).json()
         assert any(e["type"] == "security.pii" and e["source"] == "graph.relate" for e in events)
 
 

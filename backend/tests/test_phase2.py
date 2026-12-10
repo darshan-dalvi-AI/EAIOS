@@ -49,8 +49,9 @@ def test_chat_produces_trace_and_events():
         assert detail["kind"] == "chat"
         assert any(s["kind"] == "agent" for s in detail["spans"])
 
-        # agent.step events replayable over REST
-        events = c.get("/api/events/recent").json()
+        # agent.step events replayable over REST — your own, with a token
+        assert c.get("/api/events/recent").status_code == 401
+        events = c.get("/api/events/recent", headers=headers).json()
         assert any(e["type"] == "agent.step" and e["status"] == "done" for e in events)
 
 

@@ -80,7 +80,7 @@ def ingest_document(doc_id: str, path: str) -> None:
             db.commit()
             log.info("Indexed %s → %d chunks, %d entities, %d structured table(s)",
                      doc.filename, len(records), entities, len(table_blocks))
-            hub.publish("doc.status", doc_id=doc.id, title=doc.title, status="indexed",
+            hub.publish("doc.status", org_id=doc.org_id, doc_id=doc.id, title=doc.title, status="indexed",
                         chunks=len(records), entities=entities, tables=len(table_blocks))
 
             # fire upload-triggered automations (workflow engine)

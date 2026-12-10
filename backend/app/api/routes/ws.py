@@ -6,8 +6,9 @@ string (``/api/ws?token=…``). Same HMAC verification as REST.
 import json
 import logging
 
-from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 
+from app.api.deps import get_current_user
 from app.core.database import SessionLocal
 from app.core.events import hub
 from app.core.security import decode_token
@@ -19,9 +20,10 @@ router = APIRouter(tags=["realtime"])
 
 
 @router.get("/events/recent")
-def recent_events():
-    """REST replay of the live feed (used before the socket is up, and in tests)."""
-    return list(hub.recent)[-50:]
+def recent_events(user: User = Depends(get_current_user)):
+    """REST replay of YOUR workspace's live feed (used before the socket is up).
+    Was unauthenticated and global: anyone could read every company's events."""
+    return hub.recent_for(user.org_id, user.id)[-50:]
 
 
 @router.websocket("/ws/collab/{file_id}")
@@ -109,7 +111,11 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
         if user is None or not user.is_active:
             await ws.close(code=4401)
             return
-        info = {"user_id": user.id, "name": user.full_name, "hue": user.avatar_hue, "role": user.role}
+        if payload.get("iat", 0) < (user.token_epoch or 0):
+            await ws.close(code=4401)          # signed out everywhere
+            return
+        info = {"user_id": user.id, "org_id": user.org_id, "name": user.full_name,
+                "hue": user.avatar_hue, "role": user.role}
 
     await hub.connect(ws, info)
     try:
@@ -128,7 +134,7 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
                 continue
             mtype = str(msg.get("type", ""))
             if mtype == "typing":
-                hub.publish("typing", user=info["name"])
+                hub.publish("typing", org_id=info["org_id"], user=info["name"])
             elif mtype.startswith("rtc."):
                 target = str(msg.get("to", ""))
                 if not target:
@@ -138,7 +144,7 @@ async def websocket_endpoint(ws: WebSocket, token: str = Query(default="")):
                     "from": {"id": info["user_id"], "name": info["name"], "hue": info["hue"]},
                     "payload": msg.get("payload") or {},
                 }
-                reached = await hub.send_to_user(target, relayed)
+                reached = await hub.send_to_user(target, relayed, org_id=info["org_id"])
                 if reached == 0 and mtype == "rtc.ring":  # callee offline → tell the caller
                     await ws.send_text(json.dumps({"type": "rtc.unavailable", "payload": {"to": target}}))
     except WebSocketDisconnect:

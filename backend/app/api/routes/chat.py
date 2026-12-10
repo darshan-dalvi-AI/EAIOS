@@ -96,8 +96,9 @@ def send(body: ChatIn, db: Session = Depends(get_db), user: User = Depends(get_c
     db.commit()
     db.refresh(reply)
 
-    # realtime: other windows/users following this conversation see it instantly
-    hub.publish("chat.message", conversation_id=conv.id, user=user.full_name,
+    # realtime: the user's OTHER windows on this conversation update instantly
+    # (only theirs — a chat is personal, not a line in a colleague's feed)
+    hub.publish("chat.message", org_id=user.org_id, only_user=user.id, conversation_id=conv.id, user=user.full_name,
                 agent=result.agent, preview=result.answer[:160], confidence=result.confidence)
 
     return ChatOut(
@@ -158,7 +159,7 @@ def send_stream(body: ChatIn, db: Session = Depends(get_db), user: User = Depend
     db.add(reply)
     db.commit()
 
-    hub.publish("chat.message", conversation_id=conv.id, user=user.full_name,
+    hub.publish("chat.message", org_id=user.org_id, only_user=user.id, conversation_id=conv.id, user=user.full_name,
                 agent=result.agent, preview=result.answer[:160], confidence=result.confidence)
 
     answer = result.answer

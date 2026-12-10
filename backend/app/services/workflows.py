@@ -92,7 +92,7 @@ def _walk(db: Session, wf: Workflow, run: WorkflowRun, user: User | None,
                 run.duration_ms = prior_ms + int((time.perf_counter() - t0) * 1000)
                 db.commit()
                 db.refresh(run)
-                hub.publish("workflow.approval", workflow=wf.name, run_id=run.id,
+                hub.publish("workflow.approval", org_id=wf.org_id, workflow=wf.name, run_id=run.id,
                             message=_render(data.get("message", "Approval required for '{{workflow}}'"), incoming, context)[:300])
                 paused = True
                 break
@@ -111,11 +111,11 @@ def _walk(db: Session, wf: Workflow, run: WorkflowRun, user: User | None,
                         raise ValueError(f"Unknown agent '{agent_id}'")
                     task = _render(data.get("prompt", ""), incoming, context)
                     agent = AGENT_MAP[agent_id](db, user)
-                    hub.publish("agent.step", agent=agent_id, status="start",
+                    hub.publish("agent.step", org_id=wf.org_id, agent=agent_id, status="start",
                                 task=f"workflow · {wf.name}", user=(user.full_name if user else "system"))
                     with span(f"{label} ({agent_id})", kind="agent", workflow=wf.name):
                         result = agent.run(task)
-                    hub.publish("agent.step", agent=agent_id, status="done",
+                    hub.publish("agent.step", org_id=wf.org_id, agent=agent_id, status="done",
                                 task=f"workflow · {wf.name}", user=(user.full_name if user else "system"),
                                 confidence=result.confidence)
                     outgoing = result.answer
@@ -126,7 +126,7 @@ def _walk(db: Session, wf: Workflow, run: WorkflowRun, user: User | None,
                     entry["output"] = f"contains '{needle}' → {proceed}"
                 elif ntype == "notify":
                     message = _render(data.get("message", "Workflow '{{workflow}}' finished."), incoming, context)
-                    hub.publish("workflow.notify", workflow=wf.name, message=message[:300])
+                    hub.publish("workflow.notify", org_id=wf.org_id, workflow=wf.name, message=message[:300])
                     entry["output"] = message[:400]
                 else:
                     entry["output"] = f"skipped unknown type '{ntype}'"
@@ -159,7 +159,7 @@ def _walk(db: Session, wf: Workflow, run: WorkflowRun, user: User | None,
     db.commit()
     db.refresh(run)
     end_trace(status)
-    hub.publish("workflow.run", workflow=wf.name, status=status, ms=run.duration_ms)
+    hub.publish("workflow.run", org_id=wf.org_id, workflow=wf.name, status=status, ms=run.duration_ms)
     return run
 
 
@@ -174,7 +174,7 @@ def execute(db: Session, wf: Workflow, input_text: str, trigger: str, actor: Use
     db.commit()
     db.refresh(run)
 
-    hub.publish("workflow.run", workflow=wf.name, status="start", trigger=trigger)
+    hub.publish("workflow.run", org_id=wf.org_id, workflow=wf.name, status="start", trigger=trigger)
     start_trace(f"workflow: {wf.name}", user=user.email if user else "", kind="workflow")
 
     context = {"trigger": trigger, "workflow": wf.name, "date": _now().date().isoformat()}
@@ -204,7 +204,7 @@ def resume(db: Session, run: WorkflowRun, approved: bool, actor: User | None = N
         run.pending = ""
         db.commit()
         db.refresh(run)
-        hub.publish("workflow.run", workflow=wf.name if wf else "?", status="rejected", ms=run.duration_ms)
+        hub.publish("workflow.run", org_id=wf.org_id if wf else None, workflow=wf.name if wf else "?", status="rejected", ms=run.duration_ms)
         return run
 
     logs.append({"node": "-", "type": "approve", "label": "approved", "status": "ok",

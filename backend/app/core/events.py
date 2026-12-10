@@ -10,6 +10,18 @@ Design:
   ``GET /api/events/recent``) replay history.
 
 Event shape: {"type": "...", "ts": iso8601, ...payload}
+
+Tenancy: every event belongs to ONE workspace and is delivered only to that
+workspace's sockets, replayed only from that workspace's history, and counted
+only in that workspace's presence. It used to be one global stream: every
+company's online users, workflow names and the first 160 characters of every
+AI answer went to every connected browser, and ``GET /api/events/recent``
+handed the last 50 events to anyone without even a token. An event published
+without an ``org_id`` now goes nowhere.
+
+Within a workspace, personal events (``only_user``) reach only that person:
+a colleague's chat question and the AI's answer to it are theirs, not a
+line in everyone's activity feed.
 Types: presence | agent.step | chat.message | doc.status | workflow.run | system
 """
 import asyncio
@@ -32,10 +44,10 @@ def _now_iso() -> str:
 
 class Hub:
     def __init__(self) -> None:
-        self._clients: dict[int, dict[str, Any]] = {}  # id(ws) → {ws, user_id, name, hue, role}
+        self._clients: dict[int, dict[str, Any]] = {}  # id(ws) → {ws, user_id, org_id, name, hue, role}
         self._loop: asyncio.AbstractEventLoop | None = None
         self._lock = threading.Lock()
-        self.recent: deque[dict] = deque(maxlen=100)
+        self._recent: dict[str, deque[dict]] = {}       # org_id → its last 100 events
         # Cross-instance fan-out. With one instance this stays None and every
         # broadcast is a local loop, exactly as before. With REDIS_URL set, each
         # instance publishes to a channel and re-broadcasts what it receives, so
@@ -92,9 +104,11 @@ class Hub:
         self._loop = asyncio.get_running_loop()
         with self._lock:
             self._clients[id(ws)] = {"ws": ws, **user}
-        await self._broadcast(self._presence_event())
-        # replay a short history so a fresh window isn't empty
-        for ev in list(self.recent)[-20:]:
+        org = user.get("org_id")
+        await self._broadcast(self._presence_event(org))
+        # replay a short history so a fresh window isn't empty — this
+        # workspace's history only
+        for ev in self.recent_for(org, user.get("user_id"))[-20:]:
             try:
                 await ws.send_text(json.dumps(ev))
             except Exception:  # noqa: BLE001
@@ -102,26 +116,46 @@ class Hub:
 
     async def disconnect(self, ws: WebSocket) -> None:
         with self._lock:
-            self._clients.pop(id(ws), None)
-        await self._broadcast(self._presence_event())
+            gone = self._clients.pop(id(ws), None)
+        if gone:
+            await self._broadcast(self._presence_event(gone.get("org_id")))
 
-    def presence(self) -> list[dict]:
+    def presence(self, org_id: str | None) -> list[dict]:
         with self._lock:
             seen: dict[str, dict] = {}
             for c in self._clients.values():
+                if org_id is None or c.get("org_id") != org_id:
+                    continue
                 seen[c["user_id"]] = {
                     "id": c["user_id"], "name": c["name"], "hue": c["hue"], "role": c["role"],
                 }
             return list(seen.values())
 
-    def _presence_event(self) -> dict:
-        return {"type": "presence", "ts": _now_iso(), "users": self.presence()}
+    def _presence_event(self, org_id: str | None) -> dict:
+        return {"type": "presence", "ts": _now_iso(), "_org": org_id, "users": self.presence(org_id)}
+
+    def recent_for(self, org_id: str | None, user_id: str | None = None) -> list[dict]:
+        """This workspace's recent events that this person may see, ready to
+        send (internal keys removed)."""
+        if not org_id:
+            return []
+        with self._lock:
+            events = list(self._recent.get(org_id, ()))
+        return [_public(e) for e in events if e.get("_user") in (None, user_id)]
 
     # ── publishing (thread-safe; callable from sync agent code) ─────────
-    def publish(self, type_: str, **payload: Any) -> None:
-        event = {"type": type_, "ts": _now_iso(), **payload}
+    def publish(self, type_: str, *, org_id: str | None = None, only_user: str | None = None,
+                **payload: Any) -> None:
+        """Send an event to ONE workspace — or, with ``only_user``, to one person
+        in it. Without an org_id it is dropped: an event that doesn't say whose
+        it is can't be shown to anyone."""
+        if not org_id:
+            log.debug("dropping %s event with no workspace", type_)
+            return
+        event = {"type": type_, "ts": _now_iso(), "_org": org_id, "_user": only_user, **payload}
         if type_ != "presence":
-            self.recent.append(event)
+            with self._lock:
+                self._recent.setdefault(org_id, deque(maxlen=100)).append(event)
         loop = self._loop
         if loop is None or loop.is_closed():
             return  # no realtime clients yet — REST replay still works
@@ -141,9 +175,14 @@ class Hub:
                 pass
 
     async def _broadcast_local(self, event: dict) -> None:
-        data = json.dumps(event)
+        org = event.get("_org")
+        if not org:
+            return
+        only = event.get("_user")
+        data = json.dumps(_public(event))
         with self._lock:
-            targets = [c["ws"] for c in self._clients.values()]
+            targets = [c["ws"] for c in self._clients.values()
+                       if c.get("org_id") == org and (only is None or c.get("user_id") == only)]
         for ws in targets:
             try:
                 await ws.send_text(data)
@@ -152,13 +191,15 @@ class Hub:
                     self._clients.pop(id(ws), None)
 
     # ── targeted delivery (WebRTC signaling relay) ───────────────────────
-    async def send_to_user(self, user_id: str, event: dict) -> int:
-        """Deliver an event to every socket a specific user has open.
+    async def send_to_user(self, user_id: str, event: dict, org_id: str | None = None) -> int:
+        """Deliver an event to every socket a specific user has open — in the
+        sender's workspace only, so nobody can ring a stranger's browser.
         Returns the number of sockets reached (0 → offline). NOT added to
         the ring buffer: signaling traffic is point-to-point and private."""
         data = json.dumps(event)
         with self._lock:
-            targets = [c["ws"] for c in self._clients.values() if c["user_id"] == user_id]
+            targets = [c["ws"] for c in self._clients.values()
+                       if c["user_id"] == user_id and org_id and c.get("org_id") == org_id]
         sent = 0
         for ws in targets:
             try:
@@ -168,6 +209,11 @@ class Hub:
                 with self._lock:
                     self._clients.pop(id(ws), None)
         return sent
+
+
+def _public(event: dict) -> dict:
+    """The event as a browser should see it: internal keys removed."""
+    return {k: v for k, v in event.items() if not k.startswith("_")}
 
 
 hub = Hub()

@@ -256,7 +256,7 @@ class Orchestrator:
                 task = subtask if not previous else \
                     f"{subtask}\n\n(Previous step output for reference: {previous[:500]})"
 
-            hub.publish("agent.step", agent=agent_id, status="start",
+            hub.publish("agent.step", org_id=self.user.org_id, only_user=self.user.id, agent=agent_id, status="start",
                         task=subtask[:140], user=self.user.full_name)
 
             if parallel:
@@ -275,7 +275,7 @@ class Orchestrator:
                     if s is not None:
                         s["attrs"]["confidence"] = result.confidence
 
-            hub.publish("agent.step", agent=agent_id, status="done",
+            hub.publish("agent.step", org_id=self.user.org_id, only_user=self.user.id, agent=agent_id, status="done",
                         task=subtask[:140], user=self.user.full_name,
                         confidence=result.confidence)
 

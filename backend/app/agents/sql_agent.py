@@ -71,6 +71,23 @@ _SECRET_NAMES = re.compile(
     r"\b(" + "|".join(sorted({c for cols in SECRET_COLUMNS.values() for c in cols})) + r")\b", re.I)
 
 
+# Rows that belong to one PERSON, not to the workspace. The agent answers any
+# member, so without this a colleague could read your chats, the assistant's
+# memories about you, and every question you have asked (agent_runs.input).
+# Everyone — admins included — sees only their own. Audit and usage records are
+# workspace oversight: admins see all of them, everyone else only their own.
+PERSONAL_SCOPE = {
+    "conversations": "user_id = :me",
+    "messages": "conversation_id IN (SELECT id FROM conversations WHERE user_id = :me AND org_id = :org)",
+    "memory_entries": "user_id = :me",
+    "agent_runs": "user_id = :me",
+}
+ADMIN_SCOPE = {
+    "audit_logs": "user_id = :me",
+    "usage_events": "user_id = :me",
+}
+
+
 def _safe_columns(table: str) -> str:
     """The column list for a scoped subquery: everything except secrets."""
     hidden = SECRET_COLUMNS.get(table.lower())
@@ -313,13 +330,22 @@ class SQLAgent(BaseAgent):
                 raise _GuardReject("Comma joins aren't supported for workspace-scoped queries — use explicit JOIN.")
             if follower not in _SAFE_FOLLOWERS and follower not in (")", ";"):
                 raise _GuardReject("Query is too complex to guarantee workspace isolation — please simplify (avoid table aliases).")
+            where = "org_id = :org"
+            extra = PERSONAL_SCOPE.get(tl) or (ADMIN_SCOPE.get(tl) if getattr(self.user, "role", "") != "admin" else None)
+            if extra:
+                where += f" AND {extra}"
             edits.append((m.start(), m.end(),
-                          f"{m.group(1)} (SELECT {_safe_columns(tl)} FROM {table} WHERE org_id = :org) AS {table}"))
+                          f"{m.group(1)} (SELECT {_safe_columns(tl)} FROM {table} WHERE {where}) AS {table}"))
 
         out = sql
         for start, end, repl in reversed(edits):
             out = out[:start] + repl + out[end:]
-        return out, ({"org": org_id} if edits else {})
+        if not edits:
+            return out, {}
+        params = {"org": org_id}
+        if ":me" in out:
+            params["me"] = self.user.id
+        return out, params
 
     # ── safety ───────────────────────────────────────────────────
     def _validate(self, sql: str) -> str:
