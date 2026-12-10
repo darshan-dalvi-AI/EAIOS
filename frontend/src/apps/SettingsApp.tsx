@@ -1,7 +1,7 @@
-import { Brain, Cpu, Download, Gem, Mic, Palette, PlayCircle, Rocket, ServerCog, ShieldCheck, Info, Swords, Trash2 } from "lucide-react";
+import { Brain, Cpu, Database, Download, Gem, KeyRound, Mic, Palette, PlayCircle, Rocket, ServerCog, ShieldCheck, Info, Swords, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
-  apiCompare, apiDeleteMyData, apiExportMyData, apiForgetMemory, apiHealth, apiModelConfig, apiMyMemories,
+  apiBackupNow, apiChangePassword, apiCompare, apiDownloadBackup, apiListBackups, apiTestEmail, type BackupItem, apiDeleteMyData, apiExportMyData, apiForgetMemory, apiHealth, apiModelConfig, apiMyMemories,
   apiSetModel, type CompareResult, type HealthInfo, type MemoryItem, type ModelConfig,
 } from "../lib/api";
 import { PlanPanel } from "../os/UpgradeDialog";
@@ -35,7 +35,17 @@ const ACCENTS = [
 const STACK = ["React 18", "TypeScript", "Vite", "Zustand", "Recharts", "FastAPI", "SQLAlchemy", "Qdrant", "PostgreSQL", "Redis", "Docker", "Ollama"];
 
 export default function SettingsApp() {
-  const { user, live } = useOS();
+  const { user, live, isOwner } = useOS();
+  const [mailTest, setMailTest] = useState<{ busy: boolean; text: string; ok?: boolean }>({ busy: false, text: "" });
+  async function testEmail() {
+    setMailTest({ busy: true, text: "" });
+    try {
+      const r = await apiTestEmail();
+      setMailTest({ busy: false, ok: r.ok, text: r.ok ? `Sent to ${r.to} via ${r.provider} — check the inbox (and spam).` : r.detail });
+    } catch (e) {
+      setMailTest({ busy: false, ok: false, text: e instanceof Error ? e.message : "Test failed." });
+    }
+  }
   const [accent, setAccent] = useState(0);
 
   const isAdmin = user?.role === "admin";
@@ -171,7 +181,29 @@ export default function SettingsApp() {
               </span>
             )}
             {!live && <span className="pill dim">AI: sample engine</span>}
+            {live && health?.email && (
+              <span className={`pill ${health.email === "none" ? "warn" : "good"}`}
+                    title={health.email === "none" ? "Password-reset and verification emails can't be sent; admins issue reset codes instead." : undefined}>
+                email: {health.email === "none" ? "not set up · admins issue reset codes" : health.email}
+              </span>
+            )}
+            {live && health?.backups?.enabled && (
+              <span className={`pill ${health.backups.last_ok === false ? "warn" : "good"}`}>
+                backups: {health.backups.last_at ? `last ${health.backups.last_at.slice(0, 16).replace("T", " ")} UTC` : "scheduled · none yet"}
+              </span>
+            )}
+            {live && health?.commit && <span className="pill dim mono">build {health.commit}</span>}
           </div>
+          {live && isOwner && (
+            <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
+              <button className="btn sm" onClick={testEmail} disabled={mailTest.busy} data-testid="test-email">
+                {mailTest.busy ? "Sending…" : "Send test email to me"}
+              </button>
+              {mailTest.text && (
+                <span style={{ fontSize: 11.5, color: mailTest.ok ? "var(--good)" : "var(--bad)" }} role="status">{mailTest.text}</span>
+              )}
+            </div>
+          )}
           {!live && (
             <p className="faint" style={{ fontSize: 12, margin: "10px 0 0" }}>
               Running on sample data. Sign in to a workspace to work with your own documents.
@@ -297,6 +329,9 @@ export default function SettingsApp() {
           </div>
         </section>
 
+        {live && <PasswordSection />}
+        {live && isOwner && <BackupSection />}
+
         <PrivacySection />
 
         <section className="card">
@@ -313,6 +348,103 @@ export default function SettingsApp() {
         </section>
       </div>
     </div>
+  );
+}
+
+function BackupSection() {
+  const [items, setItems] = useState<BackupItem[] | null>(null);
+  const [where, setWhere] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function load() {
+    apiListBackups()
+      .then((r) => { setItems(r.backups); setWhere(r.status.remote ? "private Supabase Storage bucket “backups”" : "this server's disk (not durable — set SUPABASE_URL)"); })
+      .catch((e) => setMsg({ ok: false, text: e instanceof Error ? e.message : "Couldn't list backups." }));
+  }
+  useEffect(load, []);
+
+  async function now() {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await apiBackupNow();
+      setMsg({ ok: true, text: `Backed up ${r.rows} rows from ${r.tables} tables (${Math.max(1, Math.round(r.size / 1024))} KB).` });
+      load();
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof Error ? e.message : "Backup failed." });
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <section className="card" data-testid="settings-backups">
+      <h3 className="h-display" style={{ fontSize: 13.5, display: "flex", alignItems: "center", gap: 8 }}>
+        <Database size={14} style={{ color: "var(--accent)" }} /> Database backups
+      </h3>
+      <p className="muted" style={{ fontSize: 12, margin: "8px 0 12px" }}>
+        Every workspace is backed up automatically once a day to the {where || "backup store"}; the newest 7 are kept.
+        Restore into an empty database with <span className="mono">python -m app.services.backup restore &lt;file&gt;</span>.
+      </p>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <button className="btn sm primary" onClick={now} disabled={busy}>{busy ? "Backing up…" : "Back up now"}</button>
+        {items && items[0] && (
+          <button className="btn sm" onClick={() => apiDownloadBackup(items[0].name).catch((e) => setMsg({ ok: false, text: String(e) }))}>
+            <Download size={13} /> Download latest
+          </button>
+        )}
+        <span className="faint" style={{ fontSize: 11.5 }}>
+          {items === null ? "Loading…" : items.length ? `${items.length} stored · newest ${items[0].name}` : "None stored yet — the first runs shortly after start-up."}
+        </span>
+      </div>
+      {msg && <p style={{ fontSize: 11.5, margin: "10px 0 0", color: msg.ok ? "var(--good)" : "var(--bad)" }} role="status">{msg.text}</p>}
+    </section>
+  );
+}
+
+function PasswordSection() {
+  const [cur, setCur] = useState("");
+  const [next, setNext] = useState("");
+  const [next2, setNext2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    if (next.length < 8) return setMsg({ ok: false, text: `The new password must be at least 8 characters — yours is ${next.length}.` });
+    if (next !== next2) return setMsg({ ok: false, text: "The two new passwords don't match." });
+    setBusy(true);
+    try {
+      const r = await apiChangePassword(cur, next);
+      // This session continues with the fresh token; every other one ends.
+      useOS.setState({ token: r.token.access_token });
+      setCur(""); setNext(""); setNext2("");
+      setMsg({ ok: true, text: r.detail });
+    } catch (err) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : "Couldn't change your password." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="card" data-testid="settings-password">
+      <h3 className="h-display" style={{ fontSize: 13.5, display: "flex", alignItems: "center", gap: 8 }}>
+        <KeyRound size={14} style={{ color: "var(--accent)" }} /> Change password
+      </h3>
+      <p className="muted" style={{ fontSize: 12, margin: "8px 0 12px" }}>
+        Changing it signs you out on every other device. Signed up with Google? Use “Forgot password?” on the
+        sign-in screen to set one.
+      </p>
+      <form onSubmit={save} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 8 }}>
+        <div className="field"><input type="password" value={cur} onChange={(e) => setCur(e.target.value)} placeholder="Current password" aria-label="Current password" autoComplete="current-password" /></div>
+        <div className="field"><input type="password" value={next} onChange={(e) => setNext(e.target.value)} placeholder="New password (8+)" aria-label="New password" autoComplete="new-password" /></div>
+        <div className="field"><input type="password" value={next2} onChange={(e) => setNext2(e.target.value)} placeholder="Repeat new password" aria-label="Repeat new password" autoComplete="new-password" /></div>
+        <button className="btn primary sm" disabled={busy || !cur || !next} style={{ justifySelf: "start" }}>
+          {busy ? "Saving…" : "Change password"}
+        </button>
+      </form>
+      {msg && <p className={msg.ok ? "faint" : ""} style={{ fontSize: 11.5, margin: "10px 0 0", color: msg.ok ? undefined : "var(--bad)" }} role={msg.ok ? undefined : "alert"}>{msg.text}</p>}
+    </section>
   );
 }
 

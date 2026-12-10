@@ -212,7 +212,16 @@ export interface HealthInfo {
     last_error: string | null;
     last_call_at: string | null;
   };
+  /** Short commit of the build that is answering. */
+  commit?: string;
+  /** Email provider name ("none" = no reset/verification emails). */
+  email?: string;
+  backups?: { enabled: boolean; last_at: string | null; last_ok: boolean | null; count: number };
 }
+
+/** Platform owner: send a test email to yourself and report what happened. */
+export const apiTestEmail = () =>
+  request<{ ok: boolean; provider: string; to?: string; detail: string }>("/admin/email/test", { method: "POST" });
 
 export async function apiHealth(): Promise<HealthInfo | null> {
   try {
@@ -930,6 +939,27 @@ export async function apiExportMyData(): Promise<void> {
   a.click();
   URL.revokeObjectURL(a.href);
 }
+/* ── Backups (platform owner) ── */
+export interface BackupItem { name: string; size: number; created_at: string | null }
+export const apiListBackups = () =>
+  request<{ status: { last_at: string | null; last_ok: boolean | null; detail: string; remote: boolean }; backups: BackupItem[] }>("/admin/backups");
+export const apiBackupNow = () =>
+  request<{ ok: boolean; name: string; size: number; rows: number; tables: number }>("/admin/backups", { method: "POST" });
+/** Download through the API (it needs the bearer token, so not a plain link). */
+export async function apiDownloadBackup(name: string): Promise<void> {
+  const { token } = useOS.getState();
+  const res = await fetch(`/api/admin/backups/${encodeURIComponent(name)}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
+  const blob = await res.blob();
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 export async function apiDeleteMyData(): Promise<{ removed: Record<string, number> }> {
   const { live, token } = useOS.getState();
   if (live && token) return request("/me/data", { method: "DELETE" });
@@ -1221,6 +1251,36 @@ export interface AuthConfig {
   google_client_id: string;
   email_verification?: boolean;
   demo_sandbox?: boolean;
+  /** "email": a code can be emailed. "admin": the workspace admin issues one. */
+  password_reset?: "email" | "admin";
+}
+
+/** Ask for a reset code by email. The reply never says whether the address exists. */
+export async function apiForgotPassword(email: string) {
+  return request<{ ok: boolean; detail: string }>("/auth/password/forgot", {
+    method: "POST", body: JSON.stringify({ email }),
+  });
+}
+
+/** Redeem an emailed or admin-issued code; signs in on success. */
+export async function apiResetPassword(email: string, code: string, new_password: string): Promise<Session> {
+  const data = await request<AuthResponse>("/auth/password/reset", {
+    method: "POST", body: JSON.stringify({ email, code, new_password }),
+  });
+  return toSession(data);
+}
+
+/** Change your own password; returns a fresh token (other sessions end). */
+export async function apiChangePassword(current_password: string, new_password: string) {
+  return request<{ detail: string; token: { access_token: string } }>("/me/password", {
+    method: "POST", body: JSON.stringify({ current_password, new_password }),
+  });
+}
+
+/** Admin/HR: a one-time code for a locked-out teammate (shown once, 24 h). */
+export async function apiIssueResetCode(userId: string) {
+  return request<{ code: string; email: string; expires_in_hours: number; instructions: string }>(
+    `/users/${userId}/reset-code`, { method: "POST" });
 }
 
 export async function apiAuthConfig(): Promise<AuthConfig> {

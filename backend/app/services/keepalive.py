@@ -124,3 +124,19 @@ def ping_once() -> bool:
     except Exception as exc:   # noqa: BLE001 — a failed ping must never disturb the app
         log.warning("keep-alive ping failed: %s", exc)
         return False
+
+
+def touch_database() -> bool:
+    """One trivial query, so a free database tier never sees the project as
+    idle and pauses it. Never raises."""
+    try:
+        from sqlalchemy import text
+
+        from app.core.database import engine
+
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True
+    except Exception as exc:  # noqa: BLE001
+        log.warning("keep-alive database touch failed: %s", exc)
+        return False

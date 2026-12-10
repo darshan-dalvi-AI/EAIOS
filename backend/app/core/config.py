@@ -126,6 +126,13 @@ class Settings(BaseSettings):
     SUPABASE_SERVICE_KEY: str = ""    # service_role key (secret) — server-side only
     STORAGE_BUCKET: str = "documents"
 
+    # Database backups (see app/services/backup.py). Stored in a private
+    # Supabase Storage bucket when SUPABASE_* is set, else a local folder.
+    BACKUP_ENABLED: bool = True
+    BACKUP_INTERVAL_HOURS: int = 24
+    BACKUP_KEEP: int = 7               # newest N kept; Supabase free storage is 1 GB
+    BACKUP_BUCKET: str = "backups"
+
     # One-click "Connect with Google" for the Connectors app (Drive/Gmail).
     # Create an OAuth *Web application* client ID in Google Cloud Console,
     # add your site to Authorized JavaScript origins, and set it here.
@@ -136,6 +143,7 @@ class Settings(BaseSettings):
     # Configure ONE of these. With neither, codes are written to the server
     # log instead of sent, so signup still works offline and in tests.
     RESEND_API_KEY: str = ""
+    BREVO_API_KEY: str = ""           # HTTPS API; no domain needed (verify one sender)
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
@@ -190,7 +198,7 @@ class Settings(BaseSettings):
     @property
     def can_send_email(self) -> bool:
         """True when a code would actually leave the building."""
-        return bool(self.RESEND_API_KEY or self.SMTP_HOST)
+        return bool(self.RESEND_API_KEY or self.BREVO_API_KEY or self.SMTP_HOST)
 
     @model_validator(mode="after")
     def _resolve_verification(self) -> "Settings":

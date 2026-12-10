@@ -1,6 +1,6 @@
 import { AlertTriangle, Building2, Check, Copy, Gauge, KeyRound, Loader2, Lock, PauseCircle, PlayCircle, RefreshCw, ScrollText, ShieldCheck, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { apiAiUsage, apiCreateUser, apiDeleteOwnWorkspace, apiDeleteWorkspace, apiRemovalPreview, apiRemoveUser, apiSetWorkspaceStatus, apiUpdateUser, apiUsers, apiWorkspaces, type AdminUser, type AiUsage, type RemovalPreview, type Workspace } from "../lib/api";
+import { apiAiUsage, apiCreateUser, apiDeleteOwnWorkspace, apiDeleteWorkspace, apiIssueResetCode, apiRemovalPreview, apiRemoveUser, apiSetWorkspaceStatus, apiUpdateUser, apiUsers, apiWorkspaces, type AdminUser, type AiUsage, type RemovalPreview, type Workspace } from "../lib/api";
 import { AUDIT_ROWS } from "../lib/mock";
 import { useOS } from "../store";
 
@@ -284,6 +284,35 @@ function UsersPanel({ isHR = false }: { isHR?: boolean }) {
       setRemoveBusy(false);
     }
   }
+  /* ── a locked-out teammate ─────────────────────────────────────────────
+     Works with no email provider: the code is shown here once and handed
+     over; they redeem it under "Forgot password?" on the sign-in screen. */
+  const [resetFor, setResetFor] = useState<{ user: AdminUser; code: string } | null>(null);
+  const [resetErr, setResetErr] = useState("");
+  const [resetCopied, setResetCopied] = useState(false);
+  function resetBlockedReason(u: AdminUser): string {
+    if (u.id === me?.id) return "Change your own password in Settings";
+    if (isHR && (u.role === "admin" || u.role === "hr")) return "HR can't reset admin or HR accounts";
+    if (!u.is_active) return "Reactivate the account first";
+    return "";
+  }
+  async function issueReset(u: AdminUser) {
+    setResetErr("");
+    try {
+      const r = await apiIssueResetCode(u.id);
+      setResetFor({ user: u, code: r.code }); setResetCopied(false);
+    } catch (e) {
+      setResetErr(e instanceof Error ? e.message : "Couldn't create a reset code.");
+    }
+  }
+  function copyReset() {
+    if (!resetFor) return;
+    const text = `Hi ${resetFor.user.full_name},\n\nHere's a one-time code to reset your K-OS password: ${resetFor.code}\n\n` +
+      `1. Go to ${window.location.origin}\n2. Click “Forgot password?” → “I already have a code”\n` +
+      `3. Enter ${resetFor.user.email}, the code, and a new password.\n\nThe code works for 24 hours.`;
+    navigator.clipboard?.writeText(text).then(() => { setResetCopied(true); setTimeout(() => setResetCopied(false), 2000); });
+  }
+
   function copyCreds() {
     if (!created) return;
     const text = `Hi ${created.full_name},\n\nYour K-OS account is ready.\n\nSign in at: ${window.location.origin}\nEmail: ${created.email}\nTemporary password: ${created.password}\nRole: ${created.role}\n\nPlease sign in and change your password.`;
@@ -362,6 +391,11 @@ function UsersPanel({ isHR = false }: { isHR?: boolean }) {
                 <td style={{ textAlign: "right" }}>
                   {/* Deactivating (the toggle) is the reversible option and also
                       frees the seat. This one is for people who have actually left. */}
+                  <button className="btn sm" data-testid={`reset-${u.email}`} style={{ marginRight: 6 }}
+                          disabled={!!resetBlockedReason(u)} title={resetBlockedReason(u) || `Give ${u.full_name} a one-time code to set a new password`}
+                          onClick={() => issueReset(u)} aria-label={`Reset password for ${u.full_name}`}>
+                    <KeyRound size={12} /> Reset password
+                  </button>
                   <button className="btn sm danger" data-testid={`remove-${u.email}`}
                           disabled={!canRemove(u)} title={removalBlockedReason(u) || `Remove ${u.full_name} from this workspace`}
                           onClick={() => askRemove(u)} aria-label={`Remove ${u.full_name}`}>
@@ -373,6 +407,29 @@ function UsersPanel({ isHR = false }: { isHR?: boolean }) {
           </tbody>
         </table>
       </div>
+
+      {resetErr && <span className="pill warn" style={{ whiteSpace: "normal", height: "auto", padding: "5px 10px" }}>⚠ {resetErr}</span>}
+      {resetFor && (
+        <div className="up-backdrop" role="dialog" aria-modal="true" aria-label={`Reset code for ${resetFor.user.full_name}`}
+             onMouseDown={(e) => { if (e.target === e.currentTarget) setResetFor(null); }}>
+          <div className="up" style={{ maxWidth: 480 }} data-testid="reset-dialog">
+            <button className="up-x" onClick={() => setResetFor(null)} aria-label="Close"><X size={15} /></button>
+            <header className="up-head">
+              <span className="up-badge"><KeyRound size={13} /> one-time code</span>
+              <h2>Reset code for {resetFor.user.full_name}</h2>
+              <p>Give this to them in person or by chat. They choose <b>Forgot password?</b> → <b>I already have a code</b> on the sign-in screen. It works once, for 24 hours. Their current password keeps working until they use it.</p>
+            </header>
+            <div className="code-block" style={{ fontSize: 22, letterSpacing: 3, textAlign: "center", padding: "14px 10px" }} data-testid="reset-code-value">
+              {resetFor.code}
+            </div>
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
+              <button className="btn sm" onClick={copyReset}>{resetCopied ? <><Check size={12} /> Copied</> : <><Copy size={12} /> Copy message</>}</button>
+              <button className="btn primary sm" onClick={() => setResetFor(null)}>Done</button>
+            </div>
+            <p className="faint" style={{ fontSize: 10.5, margin: "10px 0 0" }}>This code won't be shown again. Creating a new one cancels this one.</p>
+          </div>
+        </div>
+      )}
 
       {/* Confirmation. States what happens to their work, because that is the
           part people are actually deciding about. */}

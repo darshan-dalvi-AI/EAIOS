@@ -72,6 +72,10 @@ def build_rules() -> list[tuple[str, str, Rule]]:
         # classroom demoing it at once, tight enough that a script cannot fill
         # the database with throwaway workspaces.
         ("POST", "/api/auth/demo",     _r("demo",     10, 3600, by_user=False, backoff=True)),
+        # Each request can put an email in someone's inbox; each reset guess is
+        # a guess at a credential. Keyed on the account too, like login.
+        ("POST", "/api/auth/password/forgot", _r("pw-forgot", 5, 3600, by_user=False, by_account=True, backoff=True)),
+        ("POST", "/api/auth/password/reset",  _r("pw-reset", 10, 900, by_user=False, by_account=True, backoff=True)),
         # ── tier 2: expensive or externally-reaching authenticated work ──
         ("POST", "/api/documents",     _r("upload",   40, 3600)),
         ("POST", "/api/connectors",    _r("connector", 20, 3600)),

@@ -11,7 +11,7 @@ from app.core.config import settings
 from app.core.security import create_token, hash_password, needs_rehash, verify_password
 from app.models import Organization, User
 from app.schemas import LoginIn, RegisterIn, SignupIn, Token, UserOut
-from app.services import audit, demo, emailer, tenancy, verification
+from app.services import audit, demo, emailer, password_reset, tenancy, verification
 from app.services.google_auth import GoogleAuthError, verify_id_token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -29,6 +29,16 @@ class VerifyIn(BaseModel):
 
 class ResendIn(BaseModel):
     email: EmailStr
+
+
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+
+class ResetIn(BaseModel):
+    email: EmailStr
+    code: str = Field(min_length=4, max_length=20)
+    new_password: str = Field(min_length=8, max_length=200)
 
 
 def _session_payload(user: User, org: Organization | None, extra: dict | None = None) -> dict:
@@ -227,6 +237,9 @@ def auth_config():
         # So the sign-in screen only offers the demo where one actually exists,
         # rather than presenting a button that answers 404.
         "demo_sandbox": bool(settings.DEMO_SANDBOX),
+        # How a forgotten password is recovered here: a code by email when this
+        # deployment can send mail, otherwise a code from the workspace admin.
+        "password_reset": "email" if emailer.is_configured() else "admin",
     }
 
 
@@ -313,3 +326,62 @@ def resend_verification(body: ResendIn, db: Session = Depends(get_db)):
         org = db.get(Organization, user.org_id) if user.org_id else None
         _start_verification(db, user, org.name if org else "your workspace")
     return {"ok": True, "detail": "If that address needs verifying, a new code is on its way."}
+
+
+# ── Forgotten password ───────────────────────────────────────────────────
+_FORGOT_REPLY = {
+    "ok": True,
+    "detail": "If that address has an account, a reset code is on its way. "
+              "It expires in 30 minutes.",
+}
+
+
+def _send_reset(to: str, code: str) -> None:
+    if not emailer.send_password_reset_code(to, code):
+        import logging
+        logging.getLogger("eaios.reset").warning("reset email to %s failed: %s", to, emailer.last_error())
+
+
+@router.post("/password/forgot")
+def forgot_password(body: ForgotIn, request: Request, tasks: BackgroundTasks,
+                    db: Session = Depends(get_db)):
+    """Email a one-time reset code.
+
+    Always answers the same way, whether or not the address exists, so it
+    cannot be used to find out who has an account. Demo identities and
+    disabled accounts silently get nothing.
+    """
+    email = body.email.lower().strip()
+    user = db.scalar(select(User).where(User.email == email))
+    if user is not None and user.is_active and not demo.is_demo_login(email):
+        if emailer.is_configured():
+            code = password_reset.issue(db, user, "email")
+            # Sent after the response: how long a provider takes must not
+            # reveal whether this address has an account.
+            tasks.add_task(_send_reset, user.email, code)
+            audit.log(db, "auth.reset.requested", user.id, "emailed",
+                      request.client.host if request.client else "")
+        else:
+            audit.log(db, "auth.reset.requested", user.id, "no mail provider — admin must issue a code",
+                      request.client.host if request.client else "")
+    if not emailer.is_configured():
+        return {**_FORGOT_REPLY, "detail": "Email isn't set up on this deployment. Ask your workspace "
+                                           "admin for a reset code (Admin → Users → Reset password)."}
+    return _FORGOT_REPLY
+
+
+@router.post("/password/reset")
+def reset_password(body: ResetIn, request: Request, db: Session = Depends(get_db)):
+    """Redeem a reset code (emailed or admin-issued), set the new password and
+    sign in. Every other session for the account is ended."""
+    user, reason = password_reset.redeem(db, body.email, body.code, body.new_password)
+    if user is None:
+        raise HTTPException(400, reason)
+    org = db.get(Organization, user.org_id) if user.org_id else None
+    if org is not None and org.status == "suspended":
+        raise HTTPException(403, f"The workspace “{org.name}” is suspended. Contact your administrator.")
+    user.last_login = datetime.now(timezone.utc)
+    db.commit()
+    audit.log(db, "auth.reset.completed", user.id, user.email,
+              request.client.host if request.client else "")
+    return _session_payload(user, org)

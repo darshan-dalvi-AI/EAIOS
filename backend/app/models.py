@@ -545,3 +545,29 @@ class UsageEvent(TenantMixin, Base):
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(default=_now, index=True)
+
+
+class PasswordReset(Base):
+    """A one-time code that lets someone set a new password.
+
+    Its own table rather than columns on ``users``: ``create_all`` creates a
+    missing table on an existing database but never adds a missing column, so
+    new columns on ``users`` would have needed a hand-written migration on the
+    live PostgreSQL — and a mistake there takes down sign-in for everyone.
+
+    Deliberately NOT a tenant table and deliberately unreadable by the SQL
+    agent (see ``SENSITIVE_DENY``): even hashed, these are credentials.
+    """
+
+    __tablename__ = "password_resets"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(200))
+    # "email" — the person asked and the code went to their inbox.
+    # "admin" — their workspace admin issued it and handed it over.
+    channel: Mapped[str] = mapped_column(String(10), default="email")
+    issued_by: Mapped[str | None] = mapped_column(String(32), default=None)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    expires_at: Mapped[datetime] = mapped_column(_UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime, default=_now)

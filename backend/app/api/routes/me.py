@@ -95,3 +95,35 @@ def forget_memory(memory_id: str, db: Session = Depends(get_db), user: User = De
     db.delete(row)
     db.commit()
     audit.log(db, "memory.forget", user.id, f"forgot a {kind} memory")
+
+
+# ── Change password ──────────────────────────────────────────────────────
+from pydantic import BaseModel, Field  # noqa: E402
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
+@router.post("/password")
+def change_password(body: PasswordChangeIn, db: Session = Depends(get_db),
+                    user: User = Depends(get_current_user)):
+    """Change your own password. Signs out every other session (a fresh token
+    for this one is returned), because the usual reason to change a password
+    is suspecting someone else knows it."""
+    import time
+
+    from app.core.security import create_token, hash_password, verify_password
+
+    if not verify_password(body.current_password, user.hashed_password):
+        raise HTTPException(400, "Your current password isn't right. "
+                                 "Signed up with Google? Use “Forgot password?” on the sign-in screen to set one.")
+    if body.new_password == body.current_password:
+        raise HTTPException(400, "Choose a password different from the current one.")
+    user.hashed_password = hash_password(body.new_password)
+    user.token_epoch = time.time()
+    db.commit()
+    audit.log(db, "auth.password.changed", user.id, user.email)
+    return {"detail": "Password changed. Other sessions have been signed out.",
+            "token": {"access_token": create_token(user.id, user.role), "token_type": "bearer"}}

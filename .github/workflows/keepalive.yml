@@ -1,10 +1,19 @@
-name: Keep-alive (prevent Render cold start)
+name: Keep-alive + uptime alert
 
-# Render's free tier spins a web service down after ~15 min of inactivity, so
-# the next visitor waits ~30-50s for a cold start. This pings the health
-# endpoint every ~10 minutes so the service never sleeps and the site is
-# always instant. (Free-tier note: one always-on service uses ~730 instance-
-# hours/month, within Render's 750h free allowance.)
+# Two jobs in one ping, every ~10 minutes:
+#
+# 1. Keep-alive. Render's free tier spins a service down after ~15 min with no
+#    inbound traffic. The app also pings itself; this is the external belt to
+#    that pair of braces, and the only thing that can WAKE a sleeping service.
+#
+# 2. Uptime alert. If the site does not answer 200 after three tries, or is
+#    answering from something other than PostgreSQL, this run FAILS — and
+#    GitHub emails the person who last edited this file. That is the alert.
+#    (An AI-provider hiccup only adds a warning: it is usually transient and
+#    the app already falls back to extractive answers.)
+#
+# Note: GitHub pauses scheduled workflows in a repository with no commits for
+# 60 days. If that happens, re-enable it under Actions → this workflow.
 
 on:
   schedule:
@@ -17,13 +26,33 @@ permissions:
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      URL: https://k-os.onrender.com/api/health
     steps:
-      - name: Ping health endpoint
+      - name: Ping and check health
         run: |
           for i in 1 2 3; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 https://k-os.onrender.com/api/health || echo "000")
+            code=$(curl -s -o /tmp/h.json -w "%{http_code}" --max-time 60 "$URL" || echo "000")
             echo "attempt $i → HTTP $code"
-            [ "$code" = "200" ] && exit 0
+            if [ "$code" = "200" ]; then
+              python3 - <<'PY'
+          import json, sys
+          h = json.load(open("/tmp/h.json"))
+          print(json.dumps(h, indent=2))
+          if h.get("database") not in (None, "postgresql"):
+              print(f"::error::Serving from {h.get('database')!r}, not PostgreSQL — data will not survive a restart.")
+              sys.exit(1)
+          llm = h.get("llm") or {}
+          if llm.get("state") == "degraded":
+              print(f"::warning::AI model degraded: {llm.get('last_error')}")
+          b = h.get("backups") or {}
+          if b.get("enabled") and b.get("last_ok") is False:
+              print("::warning::The last database backup failed — see Admin → Settings.")
+          PY
+              exit $?
+            fi
             sleep 20
           done
-          echo "health check did not return 200 after retries (service may be waking)"
+          echo "::error::k-os.onrender.com did not answer 200 after 3 tries — the site is DOWN."
+          exit 1

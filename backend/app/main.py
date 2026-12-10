@@ -143,7 +143,13 @@ async def _schedule_loop() -> None:
                 from app.services import demo
 
                 demo.sweep_expired(db)
-            return fired
+        # Daily database backup. Outside the session above: it reads every
+        # table through its own connection and can take a while.
+        from app.services import backup
+
+        if backup.due():
+            backup.run_backup()
+        return fired
 
     while True:
         await asyncio.sleep(settings.SCHEDULER_INTERVAL)
@@ -170,6 +176,10 @@ async def _keepalive_loop() -> None:
             # In a worker thread: a hanging network call must not block the
             # event loop that is answering real requests.
             await asyncio.to_thread(keepalive.ping_once)
+            # Free database tiers (Supabase) pause a project after days with no
+            # activity. The scheduler normally provides it, but it can be
+            # switched off — this keeps the database awake either way.
+            await asyncio.to_thread(keepalive.touch_database)
         except Exception:  # noqa: BLE001 — nothing here is worth taking the app down for
             log.exception("keep-alive tick failed")
 
@@ -188,10 +198,13 @@ def _warm_up() -> None:
     from app.core import storage
     from app.core.database import harden_public_schema, setup_sql_agent_rls
 
+    from app.services import backup
+
     for step, fn in (("schema hardening", harden_public_schema),
                      ("sql-agent RLS", setup_sql_agent_rls),
                      ("seed", _seed_if_empty),
-                     ("storage bucket", storage.ensure_bucket)):
+                     ("storage bucket", storage.ensure_bucket),
+                     ("backups", backup.init_state)):
         try:
             fn()
         except Exception as exc:  # noqa: BLE001 — warm-up must never take the app down
@@ -227,19 +240,18 @@ async def lifespan(app: FastAPI):
     await _hub.start_redis()
     if alive:
         log.info("keep-alive ON — pinging %s every %d min",
-                 settings.KEEPALIVE_URL, settings.KEEPALIVE_INTERVAL_MINUTES)
+                 keepalive.target_url(), settings.KEEPALIVE_INTERVAL_MINUTES)
 
     log.info("K-OS %s serving — llm=%s scheduler=%s (warm-up in background)",
              settings.VERSION, settings.LLM_PROVIDER, "on" if task else "off")
     # Say this out loud at boot: whether new signups must prove their address
     # is the kind of setting people assume is on and discover is off.
+    from app.services import emailer as _emailer
     if settings.REQUIRE_EMAIL_VERIFICATION:
-        log.info("email verification ON — codes via %s",
-                 "Resend" if settings.RESEND_API_KEY else
-                 f"SMTP {settings.SMTP_HOST}" if settings.SMTP_HOST else "server log (!)")
+        log.info("email verification ON — codes via %s", _emailer.provider_name())
     else:
-        log.warning("email verification OFF — set RESEND_API_KEY (or SMTP_HOST) + "
-                    "MAIL_FROM to require new signups to prove their address")
+        log.warning("email OFF — set BREVO_API_KEY (or RESEND_API_KEY) + MAIL_FROM to send "
+                    "verification and password-reset codes; until then admins issue reset codes")
     yield
     for t in (task, warm, alive, sweep):
         if t:
@@ -411,6 +423,21 @@ def health():
         info["database"] = engine.dialect.name
     except Exception:  # noqa: BLE001
         pass
+    import os as _os_h
+
+    from app.services import emailer
+
+    # Which build is answering. A deploy that "succeeded" but never went live
+    # went unnoticed for months; the deploy-check workflow compares this with
+    # the commit it just pushed.
+    info["commit"] = (_os_h.environ.get("RENDER_GIT_COMMIT") or _os_h.environ.get("GIT_COMMIT") or "")[:7]
+    # Provider name only, never a key: "none" means password-reset and
+    # verification emails cannot be delivered from this deployment.
+    info["email"] = emailer.provider_name()
+    from app.services import backup
+
+    b = backup.status()        # in-memory only — health must never wait on storage
+    info["backups"] = {"enabled": b["enabled"], "last_at": b["last_at"], "last_ok": b["last_ok"], "count": b["count"]}
     return info
 
 

@@ -98,16 +98,21 @@ services:
       # the limits stop applying entirely.
       - key: DEFAULT_PLAN
         value: free
-      # ── Email verification ────────────────────────────────────────────
-      # New signups must prove they can receive mail at the address given —
-      # but ONLY once codes can actually be delivered. With both of the keys
-      # below unset, verification stays off and signup works as before; set
-      # RESEND_API_KEY (https://resend.com, free tier) and MAIL_FROM and it
-      # switches itself on. A gate with no way to send the key is an outage.
+      # ── Email (verification + password reset) ─────────────────────────
+      # Set ONE provider key plus MAIL_FROM and two things switch on: new
+      # signups must prove their address, and "Forgot password?" emails a
+      # code. With none set, both stay off and admins issue reset codes.
+      # The FREE plan blocks SMTP ports, so use an HTTPS provider:
+      #   BREVO_API_KEY  — no domain needed: verify one sender (your Gmail)
+      #                    in Brevo → Senders. 300 emails/day free.
+      #   RESEND_API_KEY — best if you own a domain (verify it in Resend).
+      # Then Admin → Settings → "Send test email" confirms delivery.
+      - key: BREVO_API_KEY
+        sync: false            # paste in the dashboard; never committed
       - key: RESEND_API_KEY
         sync: false            # paste in the dashboard; never committed
       - key: MAIL_FROM
-        sync: false            # e.g. "K-OS <noreply@yourdomain.com>"
+        sync: false            # the verified sender, e.g. "K-OS <you@gmail.com>"
       # Sign in with Google — verifies the address without any email at all.
       # Create an OAuth client at https://console.cloud.google.com/apis/credentials
       # and add https://k-os.onrender.com as an authorised JavaScript origin.

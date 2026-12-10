@@ -6,6 +6,7 @@ import { mountGoogleButton } from "../lib/gis";
 import { MOCK_USERS } from "../lib/mock";
 import { useOS } from "../store";
 import InstallButton from "./InstallButton";
+import ForgotPassword from "./ForgotPassword";
 
 type Field = "company" | "fullName" | "email" | "password";
 
@@ -63,6 +64,8 @@ export default function LoginScreen() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
   const [demoOffered, setDemoOffered] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [resetMode, setResetMode] = useState<"email" | "admin">("admin");
 
   /** A private throwaway workspace, no password. Everything in it is real; it
    *  is deleted when it expires, and reloading starts a fresh one. */
@@ -85,7 +88,10 @@ export default function LoginScreen() {
   useEffect(() => {
     ping().then(setLive);
     apiAuthConfig()
-      .then((c) => { setGoogleId(c.google_client_id || ""); setDemoOffered(!!c.demo_sandbox); })
+      .then((c) => {
+        setGoogleId(c.google_client_id || ""); setDemoOffered(!!c.demo_sandbox);
+        setResetMode(c.password_reset === "email" ? "email" : "admin");
+      })
       .catch(() => {});
   }, [setLive]);
 
@@ -187,7 +193,20 @@ export default function LoginScreen() {
         <Mark size={56} />
       </div>
       <div className="boot-logo" style={{ fontSize: 30 }}>K-OS</div>
-      <form className="login-card" onSubmit={submit} noValidate>
+      {forgot && (
+        <div className="login-card">
+          <ForgotPassword
+            initialEmail={demoOffered && MOCK_USERS.some((u) => u.email === email) ? "" : email}
+            resetMode={resetMode}
+            onBack={() => { setForgot(false); setFormError(""); }}
+            onSignedIn={(s) => {
+              setLive(s.live);
+              login(s.user, s.token, s.orgName, s.isOwner, s.industry, s.emailVerified, s.demo, s.demoExpiresIn);
+            }}
+          />
+        </div>
+      )}
+      <form className="login-card" onSubmit={submit} noValidate style={forgot ? { display: "none" } : undefined}>
         <h1 className="login-title">{isSignup ? "Create your company workspace" : "Sign in to your workspace"}</h1>
 
         {googleId && (
@@ -301,6 +320,13 @@ export default function LoginScreen() {
         {hint("password")}
         {isSignup && !errors.password && (
           <span className="field-note">Use at least 8 characters.</span>
+        )}
+        {!isSignup && live && (
+          <button type="button" className="link-btn" data-testid="forgot-link"
+                  style={{ fontSize: 12, alignSelf: "flex-end", marginTop: -4 }}
+                  onClick={() => { setForgot(true); setFormError(""); setErrors({}); }}>
+            Forgot password?
+          </button>
         )}
 
         {formError && <div className="form-error" role="alert">{formError}</div>}

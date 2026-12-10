@@ -1,0 +1,50 @@
+name: Verify deploy went live
+
+# Every deploy from August to December crashed on boot, Render kept serving
+# the old build, and nobody found out for months — including while a security
+# fix sat undeployed. This job closes that gap: after each push to main it
+# waits for https://k-os.onrender.com/api/health to report the commit that was
+# just pushed. If it never does, the job FAILS, and GitHub emails whoever
+# pushed. No accounts or secrets needed.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-deploy
+  cancel-in-progress: true   # a newer push supersedes the older check
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      URL: https://k-os.onrender.com/api/health
+    steps:
+      - name: Wait for the new build to answer
+        run: |
+          want="${GITHUB_SHA::7}"
+          echo "Waiting for $URL to report commit $want"
+          for i in $(seq 1 50); do           # ~25 minutes: free-tier builds are slow
+            body=$(curl -s --max-time 30 "$URL" || true)
+            got=$(echo "$body" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true)
+            echo "attempt $i: live commit '${got:-?}'"
+            if [ "$got" = "$want" ]; then
+              echo "$body" | python3 -m json.tool
+              db=$(echo "$body" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("database",""))')
+              if [ "$db" != "postgresql" ]; then
+                echo "::error::Live, but on '$db' instead of PostgreSQL — data would not survive a restart."
+                exit 1
+              fi
+              echo "✅ $want is live."
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::Commit $want never went live. The deploy probably failed on boot — open the Render dashboard → k-os → Events / Logs."
+          exit 1

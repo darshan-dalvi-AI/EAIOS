@@ -139,3 +139,63 @@ def compare_models(body: CompareIn, db: Session = Depends(get_db),
 
     audit.log(db, "model.compare", admin.id, f"{body.models[0]} vs {body.models[1]}")
     return {"prompt": body.prompt, "results": results}
+
+
+@router.post("/email/test")
+def send_test_email(db: Session = Depends(get_db), owner: User = Depends(require_platform_owner)):
+    """Send a test message to the platform owner's own address and say exactly
+    what happened. The way to confirm email works after pasting a key into the
+    host's settings — without waiting for a user to get locked out."""
+    from app.services import emailer
+
+    provider = emailer.provider_name()
+    if provider == "none":
+        return {"ok": False, "provider": provider,
+                "detail": "No email provider is configured. Set BREVO_API_KEY (or RESEND_API_KEY) "
+                          "and MAIL_FROM in the host's environment settings, then redeploy."}
+    ok = emailer.send(owner.email, "K-OS test email",
+                      "This is a test from your K-OS deployment. If you can read it, password-reset "
+                      "and verification emails will reach your users.")
+    audit.log(db, "admin.email.test", owner.id, f"{provider}: {'sent' if ok else 'failed'}")
+    return {"ok": ok, "provider": provider, "to": owner.email,
+            "detail": "Sent — check the inbox (and spam folder)." if ok else emailer.last_error()}
+
+
+# ── Backups (platform owner: they contain every workspace's data) ────────
+@router.get("/backups")
+def list_backups(owner: User = Depends(require_platform_owner)):
+    from app.services import backup
+
+    try:
+        items = backup.list_backups()
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, f"Couldn't list backups: {str(exc)[:160]}") from exc
+    return {"status": backup.status(), "backups": items}
+
+
+@router.post("/backups")
+def backup_now(db: Session = Depends(get_db), owner: User = Depends(require_platform_owner)):
+    from app.services import backup
+
+    result = backup.run_backup()
+    audit.log(db, "admin.backup", owner.id, result.get("name") or result.get("detail", ""))
+    if not result.get("ok"):
+        raise HTTPException(502, result.get("detail", "Backup failed"))
+    return result
+
+
+@router.get("/backups/{name}")
+def download_backup(name: str, db: Session = Depends(get_db), owner: User = Depends(require_platform_owner)):
+    from fastapi.responses import Response
+
+    from app.services import backup
+
+    try:
+        data = backup.download(name)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(404, "Backup not found") from exc
+    audit.log(db, "admin.backup.download", owner.id, name)
+    return Response(data, media_type="application/gzip",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})

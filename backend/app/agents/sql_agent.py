@@ -53,7 +53,27 @@ def tenant_tables() -> set[str]:
     return TENANT_TABLES | derived
 
 
-SENSITIVE_DENY = {"organizations"}  # the tenant registry itself — never exposed
+SENSITIVE_DENY = {"organizations", "password_resets"}  # tenant registry; reset codes — never exposed
+# Credential material. The agent answers ANY signed-in member, so before this
+# an employee could ask for "users with their hashed_password" and receive every
+# colleague's password hash for offline cracking. These columns are projected
+# out of the scoped subquery and refused by name.
+SECRET_COLUMNS = {
+    "users": {"hashed_password", "verify_code_hash", "verify_expires_at", "verify_attempts", "token_epoch"},
+}
+_SECRET_NAMES = re.compile(
+    r"\b(" + "|".join(sorted({c for cols in SECRET_COLUMNS.values() for c in cols})) + r")\b", re.I)
+
+
+def _safe_columns(table: str) -> str:
+    """The column list for a scoped subquery: everything except secrets."""
+    hidden = SECRET_COLUMNS.get(table.lower())
+    if not hidden:
+        return "*"
+    t = Base.metadata.tables.get(table.lower())
+    if t is None:
+        return "*"
+    return ", ".join(c.name for c in t.columns if c.name not in hidden)
 # Tokens that may legally follow a table name (i.e. NOT an alias). Anything
 # else after a table (an alias, or a comma-join) means we can't safely inject
 # the org filter, so we refuse rather than risk a leak.
@@ -288,7 +308,7 @@ class SQLAgent(BaseAgent):
             if follower not in _SAFE_FOLLOWERS and follower not in (")", ";"):
                 raise _GuardReject("Query is too complex to guarantee workspace isolation — please simplify (avoid table aliases).")
             edits.append((m.start(), m.end(),
-                          f"{m.group(1)} (SELECT * FROM {table} WHERE org_id = :org) AS {table}"))
+                          f"{m.group(1)} (SELECT {_safe_columns(tl)} FROM {table} WHERE org_id = :org) AS {table}"))
 
         out = sql
         for start, end, repl in reversed(edits):
@@ -306,13 +326,18 @@ class SQLAgent(BaseAgent):
             return "Statement contains a forbidden keyword."
         if "--" in stripped or "/*" in stripped:
             return "Comments are not allowed."
+        if _SECRET_NAMES.search(stripped):
+            return "Password and verification data can't be queried."
         return ""
 
 
 def schema_description(db=None) -> str:
     lines = []
     for table in Base.metadata.sorted_tables:
-        cols = ", ".join(f"{c.name} {c.type}" for c in table.columns)
+        if table.name in SENSITIVE_DENY:
+            continue
+        hidden = SECRET_COLUMNS.get(table.name, set())
+        cols = ", ".join(f"{c.name} {c.type}" for c in table.columns if c.name not in hidden)
         lines.append(f"{table.name}({cols})")
 
     # structured tables extracted from uploaded documents (advanced parsing):

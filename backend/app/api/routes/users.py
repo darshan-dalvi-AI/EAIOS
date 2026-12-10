@@ -115,3 +115,36 @@ def update_user(
     db.refresh(user)
     audit.log(db, "user.update", actor.id, f"{user.email} → role={user.role} active={user.is_active} by={actor.role}")
     return user
+
+
+@router.post("/{user_id}/reset-code")
+def issue_reset_code(user_id: str, db: Session = Depends(get_db),
+                     actor: User = Depends(require_admin_or_hr)):
+    """Give a locked-out teammate a one-time code to set a new password.
+
+    Works with no email provider at all: the admin hands the code over in
+    person or by chat, and the teammate enters it under "Forgot password?".
+    The code is shown once, lives 24 hours, and the account keeps its current
+    password until the code is used. Everything is audit-logged.
+    """
+    from app.core.config import settings
+    from app.services import password_reset
+
+    user = db.get(User, user_id)
+    if user is None or user.org_id != actor.org_id:
+        raise HTTPException(404, "User not found")
+    if user.id == actor.id:
+        raise HTTPException(400, "Use Settings → Change password for your own account.")
+    if actor.role == "hr" and user.role in {"admin", "hr"}:
+        raise HTTPException(403, "HR cannot reset admin or HR accounts")
+    # A platform owner holds power over every workspace on this deployment, so
+    # no workspace admin may take over that account by resetting it.
+    if settings.is_platform_owner(user.email) and not settings.is_platform_owner(actor.email):
+        raise HTTPException(403, "This account can only be reset by its owner.")
+    if not user.is_active:
+        raise HTTPException(409, "This account is deactivated. Reactivate it first.")
+    code = password_reset.issue(db, user, "admin", issued_by=actor.id)
+    audit.log(db, "user.reset_code", actor.id, f"{user.email} by={actor.role}")
+    return {"code": code, "email": user.email, "expires_in_hours": 24,
+            "instructions": "Give this code to the person. On the sign-in screen they choose "
+                            "“Forgot password?”, then “I have a code”, and set a new password."}
