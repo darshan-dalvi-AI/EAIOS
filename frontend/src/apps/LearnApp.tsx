@@ -19,13 +19,25 @@ export default function LearnApp() {
   const [err, setErr] = useState("");
   const [history, setHistory] = useState<Attempt[]>([]);
 
+  const [pending, setPending] = useState(0);
+
+  // Documents index in the background, so a fresh workspace can open this app
+  // before any are ready. Poll until they are (for up to two minutes).
   useEffect(() => {
-    apiDocuments().then((d) => {
+    let stop = false;
+    let tries = 0;
+    const load = () => apiDocuments().then((d) => {
+      if (stop) return;
       const ready = d.filter((x) => x.status === "indexed");
+      const waiting = d.filter((x) => x.status === "queued" || x.status === "processing").length;
       setDocs(ready);
-      if (ready[0]) setDocId(ready[0].id);
-    }).catch(() => setDocs([]));
+      setPending(waiting);
+      setDocId((cur) => cur || ready[0]?.id || "");
+      if (waiting && tries++ < 24) window.setTimeout(load, 5000);
+    }).catch(() => { if (!stop) setDocs([]); });
+    void load();
     apiAttempts().then(setHistory).catch(() => {});
+    return () => { stop = true; };
   }, []);
 
   async function start(kind: "quiz" | "cards") {
@@ -64,7 +76,13 @@ export default function LearnApp() {
               or a deck of flashcards. Every answer comes from that document.
             </p>
             {docs === null ? <p className="faint"><Loader2 size={13} className="spin" /> Loading documents…</p>
-              : docs.length === 0 ? <p className="faint" style={{ fontSize: 12.5 }}>No indexed documents yet — upload one in Knowledge first.</p>
+              : docs.length === 0 ? (
+                <p className="faint" style={{ fontSize: 12.5 }}>
+                  {pending
+                    ? <><Loader2 size={12} className="spin" /> {pending} document(s) are still being processed — this updates by itself.</>
+                    : "No indexed documents yet — upload one in Knowledge first."}
+                </p>
+              )
               : (
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                   <select className="plain" value={docId} onChange={(e) => setDocId(e.target.value)} aria-label="Document"

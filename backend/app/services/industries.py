@@ -131,7 +131,7 @@ INDUSTRIES: dict[str, dict] = {
         ],
         "workflow": _flow("New agreement triage", "Extracts obligations and dates whenever an agreement is uploaded",
                           "document", "Extract every obligation, deadline, renewal date and termination right."),
-        "apps": ["graph", "analytics", "automations", "agents", "studio"],
+        "apps": ["graph", "write", "analytics", "automations", "agents", "studio"],
         "analyzer": "contract",
     },
     "finance": {
@@ -186,7 +186,7 @@ INDUSTRIES: dict[str, dict] = {
         ],
         "workflow": _flow("CV intake screening", "Scores each uploaded CV against the current role description",
                           "document", "Score this candidate: relevant experience, matched skills, missing skills, summary."),
-        "apps": ["meeting", "automations", "analytics", "agents", "video"],
+        "apps": ["learn", "meeting", "automations", "analytics", "agents", "video"],
         "analyzer": "resume",
     },
     "manufacturing": {
@@ -239,7 +239,7 @@ INDUSTRIES: dict[str, dict] = {
         ],
         "workflow": _flow("Course material intake", "Builds a summary and question set from new material",
                           "document", "Summarise key concepts and draft five assessment questions with answers."),
-        "apps": ["meeting", "graph", "dashboards", "studio", "video"],
+        "apps": ["learn", "meeting", "graph", "dashboards", "studio", "video"],
         "analyzer": "auto",
     },
     "real_estate": {
@@ -331,7 +331,7 @@ INDUSTRIES: dict[str, dict] = {
 # Apps every workspace needs regardless of field, and the order they sit in.
 # A field's own apps are inserted between these two groups.
 CORE_APPS_LEADING = ["chat", "search", "knowledge"]
-CORE_APPS_TRAILING = ["tasks", "admin", "settings"]
+CORE_APPS_TRAILING = ["tasks", "notes", "admin", "settings"]
 
 
 def apps_for(industry_id: str | None) -> list[str]:
