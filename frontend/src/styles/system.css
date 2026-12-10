@@ -1505,6 +1505,8 @@ select.plain { background: rgba(0,0,0,.3); border: 1px solid var(--hairline); bo
 /* Things that float: keep them above the navigation capsule. */
 .is-phone .toast-stack { left: 10px; right: 10px; bottom: calc(var(--m-nav-space) + 6px); }
 .is-phone .setup-guide { left: 10px; right: 10px; width: auto; bottom: calc(var(--m-nav-space) + 6px); max-height: 58dvh; }
+.is-phone .kos-update { left: 10px; right: 10px; transform: none; bottom: calc(var(--m-nav-space) + 6px);
+  animation: m-sheet-up .3s cubic-bezier(.2,.9,.25,1); }
 .is-phone .up-backdrop { z-index: 450; }
 .is-phone .up { padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
 

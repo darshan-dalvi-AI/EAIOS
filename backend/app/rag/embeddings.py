@@ -6,6 +6,7 @@
 
 Cosine similarity over hash embeddings correlates with token overlap, which is
 enough to demonstrate the full retrieval pipeline without model downloads."""
+import time
 import hashlib
 import math
 import re
@@ -45,7 +46,14 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
             return _sentence_transformers(texts)
         except ImportError:
             pass
-    return [_hash_embed(t) for t in texts]
+    # The built-in embedder is pure Python and holds the interpreter lock while
+    # it works. Yielding between texts keeps the API answering during an
+    # upload on a small (shared-CPU) server instead of freezing every request.
+    out: list[list[float]] = []
+    for t in texts:
+        out.append(_hash_embed(t))
+        time.sleep(0)
+    return out
 
 
 def embed_query(text: str) -> list[float]:

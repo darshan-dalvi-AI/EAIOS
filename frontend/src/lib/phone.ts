@@ -29,7 +29,12 @@ export function useIsPhone(): boolean {
 
 /** A light tap on Android (ignored where vibration isn't available). */
 export function haptic(ms = 7): void {
-  try { navigator.vibrate?.(ms); } catch { /* not allowed — fine */ }
+  try {
+    // Chrome refuses (and logs an error) before the first real tap.
+    const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+    if (ua && !ua.hasBeenActive) return;
+    navigator.vibrate?.(ms);
+  } catch { /* not allowed — fine */ }
 }
 
 /* ── Hardware / gesture back button ───────────────────────────────────────

@@ -59,11 +59,20 @@ export default function KnowledgeApp() {
   useEffect(() => { refresh(); }, [refresh, live]);
 
   // While anything is still being parsed/indexed, poll until it settles.
+  // One request at a time: the next poll is scheduled only after the previous
+  // answer arrives. A fixed interval kept firing while a slow server was still
+  // answering, stacking a dozen identical requests that made it slower still
+  // (seen on phones right after sign-up, while starter documents indexed).
   useEffect(() => {
     if (!live || !docs.some((d) => d.status === "queued" || d.status === "processing")) return;
-    const t = setInterval(refresh, 2500);
-    return () => clearInterval(t);
-  }, [live, docs, refresh]);
+    let alive = true;
+    const t = window.setTimeout(() => {
+      apiDocuments()
+        .then((next) => { if (alive) setDocs(next); })
+        .catch(() => { if (alive) setDocs((cur) => [...cur]); });   // try again shortly
+    }, 2500);
+    return () => { alive = false; window.clearTimeout(t); };
+  }, [live, docs]);
 
   /** Open the OS file dialog. showPicker() is the modern API; .click() is the
    *  universal fallback (and what older Safari/Firefox need). */

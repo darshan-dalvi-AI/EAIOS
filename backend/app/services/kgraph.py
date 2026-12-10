@@ -10,10 +10,11 @@ chunks/documents so relational questions can cite real passages.
 """
 import logging
 import re
+import time
 from collections import Counter
 from itertools import combinations
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Chunk, Document, Entity, EntityEdge, EntityMention
@@ -109,57 +110,101 @@ def _norm(name: str) -> str:
     return re.sub(r"\s+", " ", name).strip().lower()[:200]
 
 
+def _batched(items: list, size: int = 400):
+    for i in range(0, len(items), size):
+        yield items[i:i + size]
+
+
 def index_chunks(db: Session, doc: Document, chunks: list[Chunk]) -> int:
-    """Extract entities from freshly indexed chunks and merge into the graph."""
+    """Extract entities from freshly indexed chunks and merge into the graph.
+
+    Batched on purpose. This used to look up every entity, every co-occurring
+    pair and every mention count with its own query — about 800 round trips
+    for one ordinary document. Against a hosted database that is tens of
+    seconds per upload, and on a small server it starved every other request
+    while it ran (the phone app sat on "Loading…"). It is now a handful of
+    set-based queries whatever the document's size.
+    """
     # reindex hygiene: drop this document's previous mentions + edges
     db.query(EntityMention).filter(EntityMention.document_id == doc.id).delete()
     db.query(EntityEdge).filter(EntityEdge.doc_id == doc.id).delete()
 
-    cache: dict[str, Entity] = {}
-
     GENERIC = {"term", "concept"}
 
-    def upsert(name: str, etype: str) -> Entity:
-        key = _norm(name)
-        if key in cache:
-            entity = cache[key]
-        else:
-            entity = db.scalar(select(Entity).where(Entity.key == key))
-            if entity is None:
+    # 1. Extract everything first (pure CPU, no database).
+    found_per_chunk: list[tuple[Chunk, list[tuple[str, str]]]] = []
+    for chunk in chunks:
+        found_per_chunk.append((chunk, extract_entities(chunk.text)))
+        time.sleep(0)   # yield the interpreter lock to request threads
+
+    first_seen: dict[str, tuple[str, str]] = {}
+    for _, found in found_per_chunk:
+        for name, etype in found:
+            first_seen.setdefault(_norm(name), (name, etype))
+    if not first_seen:
+        db.flush()
+        return 0
+
+    with db.no_autoflush:
+        # 2. Existing entities in one query per 400 keys; create the rest.
+        by_key: dict[str, Entity] = {}
+        for keys in _batched(list(first_seen)):
+            for entity in db.scalars(select(Entity).where(Entity.key.in_(keys))):
+                by_key.setdefault(entity.key, entity)
+        for key, (name, etype) in first_seen.items():
+            if key not in by_key:
                 entity = Entity(name=name[:200], key=key, etype=etype)
                 db.add(entity)
-                db.flush()
-            cache[key] = entity
-        # type refinement: new evidence can promote a generic entity to a
-        # specific class (e.g. 'concept' → 'person' once a title like Dr. appears)
-        if entity.etype in GENERIC and etype not in GENERIC:
-            entity.etype = etype
-        return entity
+                by_key[key] = entity
+    db.flush()   # one batch of INSERTs assigns the new ids
 
     pair_weights: Counter[tuple[str, str]] = Counter()
     touched: set[str] = set()
 
-    for chunk in chunks:
-        found = extract_entities(chunk.text)
-        entities = [upsert(name, etype) for name, etype in found]
-        for entity in entities:
-            db.add(EntityMention(entity_id=entity.id, chunk_id=chunk.id, document_id=doc.id))
-            touched.add(entity.id)
-        for a, b in combinations(sorted({e.id for e in entities}), 2):
-            pair_weights[(a, b)] += 1
+    with db.no_autoflush:
+        for chunk, found in found_per_chunk:
+            ids: set[str] = set()
+            for name, etype in found:
+                entity = by_key[_norm(name)]
+                # type refinement: new evidence can promote a generic entity to
+                # a specific class ('concept' → 'person' once a title like Dr. appears)
+                if entity.etype in GENERIC and etype not in GENERIC:
+                    entity.etype = etype
+                db.add(EntityMention(entity_id=entity.id, chunk_id=chunk.id, document_id=doc.id))
+                ids.add(entity.id)
+            touched |= ids
+            for a, b in combinations(sorted(ids), 2):
+                pair_weights[(a, b)] += 1
 
-    for (a, b), weight in pair_weights.items():
-        edge = db.scalar(select(EntityEdge).where(EntityEdge.source_id == a, EntityEdge.target_id == b))
-        if edge is None:
-            db.add(EntityEdge(source_id=a, target_id=b, weight=weight, doc_id=doc.id))
-        else:
-            edge.weight += weight
+        # 3. Existing edges among the touched entities, in one query per batch.
+        existing: dict[tuple[str, str], EntityEdge] = {}
+        if pair_weights:
+            sources = sorted({a for a, _ in pair_weights})
+            targets = sorted({b for _, b in pair_weights})
+            for src in _batched(sources):
+                for tgt in _batched(targets):
+                    for edge in db.scalars(select(EntityEdge).where(
+                            EntityEdge.source_id.in_(src), EntityEdge.target_id.in_(tgt))):
+                        existing.setdefault((edge.source_id, edge.target_id), edge)
+        for (a, b), weight in pair_weights.items():
+            edge = existing.get((a, b))
+            if edge is None:
+                db.add(EntityEdge(source_id=a, target_id=b, weight=weight, doc_id=doc.id))
+            else:
+                edge.weight += weight
+    db.flush()
 
-    # refresh mention counters for touched entities
-    for entity_id in touched:
-        entity = db.get(Entity, entity_id)
-        if entity is not None:
-            entity.mentions = db.query(EntityMention).filter(EntityMention.entity_id == entity_id).count()
+    # 4. Refresh mention counters for touched entities with one grouped count.
+    counts: dict[str, int] = {}
+    for ids in _batched(sorted(touched)):
+        for entity_id, n in db.execute(
+                select(EntityMention.entity_id, func.count())
+                .where(EntityMention.entity_id.in_(ids))
+                .group_by(EntityMention.entity_id)):
+            counts[entity_id] = n
+    for entity in by_key.values():
+        if entity.id in touched:
+            entity.mentions = counts.get(entity.id, 0)
     db.flush()
     return len(touched)
 
