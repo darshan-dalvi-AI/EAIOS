@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # shared helpers (_feature_helpers)
 
 # Isolated temp workspace — keeps test artifacts out of the repo and avoids
 # SQLite locking issues on synced/network folders (OneDrive etc.).

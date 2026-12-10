@@ -1,5 +1,6 @@
 """Tasks API — kanban board. Cards come from meeting action items or are
 created manually; anyone can move a card, owner/admin can delete."""
+from datetime import date
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -23,6 +24,7 @@ def _out(t: Task, names: dict[str, str] | None = None) -> dict:
     assignee = names.get(t.assignee_id) if names and t.assignee_id else None
     return {"id": t.id, "title": t.title, "status": t.status, "source": t.source,
             "assignee_id": t.assignee_id, "assignee": assignee,
+            "due_date": t.due_date.isoformat() if t.due_date else None,
             "created_at": t.created_at.isoformat()}
 
 
@@ -53,11 +55,12 @@ class TaskIn(BaseModel):
     # Accept a status on create, validated to the same set the board uses — so
     # an unrecognised value is a clean 422, not a silent coercion to "todo".
     status: Status = "todo"
+    due_date: date | None = None
 
 
 @router.post("", status_code=201)
 def create_task(body: TaskIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    t = Task(title=body.title.strip(), status=body.status, owner_id=user.id)
+    t = Task(title=body.title.strip(), status=body.status, owner_id=user.id, due_date=body.due_date)
     db.add(t)
     db.commit()
     db.refresh(t)
@@ -68,6 +71,8 @@ class TaskPatch(BaseModel):
     status: str | None = None
     assignee_id: str | None = None
     title: str | None = Field(default=None, max_length=400)
+    # Send null explicitly to clear the date; leave it out to keep it.
+    due_date: date | None = None
 
 
 @router.patch("/{task_id}")
@@ -94,7 +99,18 @@ def update_task(task_id: str, body: TaskPatch, db: Session = Depends(get_db), us
             raise HTTPException(400, "status must be todo|doing|done")
         t.status = body.status
     if body.assignee_id is not None:
+        if body.assignee_id:
+            # The id comes from the client: it must name someone in THIS
+            # workspace, or a card could be pinned on another company's user.
+            assignee = db.get(User, body.assignee_id)
+            if assignee is None or assignee.org_id != user.org_id:
+                raise HTTPException(404, "That person isn't in this workspace")
         t.assignee_id = body.assignee_id or None
+        t.reminded_at = None          # a new owner gets their own reminder
+    if "due_date" in body.model_fields_set:
+        if body.due_date != t.due_date:
+            t.reminded_at = None      # moved date → remind again
+        t.due_date = body.due_date
     if body.title:
         t.title = body.title.strip()
     db.commit()

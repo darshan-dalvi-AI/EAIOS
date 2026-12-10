@@ -1,4 +1,7 @@
 export type AppId =
+  | "notes"
+  | "learn"
+  | "write"
   | "chat"
   | "knowledge"
   | "agents"
@@ -176,7 +179,7 @@ export interface WorkflowDef {
   id: string;
   name: string;
   description: string;
-  trigger: "manual" | "upload" | "schedule";
+  trigger: "manual" | "upload" | "schedule" | "webhook";
   nodes: WfNode[];
   edges: WfEdge[];
   enabled: boolean;

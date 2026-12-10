@@ -53,7 +53,13 @@ def tenant_tables() -> set[str]:
     return TENANT_TABLES | derived
 
 
-SENSITIVE_DENY = {"organizations", "password_resets"}  # tenant registry; reset codes — never exposed
+SENSITIVE_DENY = {
+    "organizations",                       # the tenant registry itself
+    "password_resets", "workflow_hooks",   # credentials, even hashed
+    # Personal by promise: a private note is "only you — not admins, not the
+    # AI", and the SQL agent answers any colleague. Scores and preferences too.
+    "notes", "quiz_attempts", "user_settings",
+}
 # Credential material. The agent answers ANY signed-in member, so before this
 # an employee could ask for "users with their hashed_password" and receive every
 # colleague's password hash for offline cracking. These columns are projected

@@ -391,6 +391,13 @@ USER_VERIFY_COLUMNS: tuple[tuple[str, str], ...] = (
 )
 
 
+TASK_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("due_date", "due_date DATE"),
+    # timestamptz on PostgreSQL, matching the model's timezone-aware column.
+    ("reminded_at", "reminded_at TIMESTAMP WITH TIME ZONE"),
+)
+
+
 def _migrate_add_org_id() -> None:
     """Add the ``org_id`` column to any existing tenant table that predates
     multi-tenancy (create_all only creates missing tables, not columns).
@@ -422,6 +429,14 @@ def _migrate_add_org_id() -> None:
             # the gap it closes. New signups are gated from here on.
             if "email_verified" not in ucols:
                 conn.execute(text("UPDATE users SET email_verified = TRUE"))
+
+        # Tasks gained due dates and a reminder stamp (Dec 2026). DATE and
+        # TIMESTAMP are valid on both engines; no defaults needed (NULL).
+        if "tasks" in existing:
+            tcols = {c["name"] for c in insp.get_columns("tasks")}
+            for col, ddl in TASK_COLUMNS:
+                if col not in tcols:
+                    conn.execute(text(f"ALTER TABLE tasks ADD COLUMN {ddl}"))
 
         # The audit trail gained the actor's address so an entry still names a
         # person after that person is removed from the workspace.

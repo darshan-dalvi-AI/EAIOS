@@ -3,9 +3,10 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, LargeBinary,
+    Boolean, CheckConstraint, Date, DateTime, Float, ForeignKey, Integer, LargeBinary,
     String, Text,
 )
+from datetime import date
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 # A timezone-aware UTC timestamp. Postgres stores it as ``timestamptz`` and
@@ -528,6 +529,10 @@ class Task(TenantMixin, Base):
     assignee_id: Mapped[str | None] = mapped_column(
         ForeignKey("users.id"), default=None, index=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    # Added after the first release: see TASK_COLUMNS in core/database.py,
+    # which adds them to an existing database (create_all never adds columns).
+    due_date: Mapped[date | None] = mapped_column(Date, default=None, index=True)
+    reminded_at: Mapped[datetime | None] = mapped_column(_UTCDateTime, default=None)
     created_at: Mapped[datetime] = mapped_column(default=_now)
     updated_at: Mapped[datetime] = mapped_column(default=_now, onupdate=_now)
 
@@ -570,4 +575,96 @@ class PasswordReset(Base):
     issued_by: Mapped[str | None] = mapped_column(String(32), default=None)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     expires_at: Mapped[datetime] = mapped_column(_UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime, default=_now)
+
+
+# ── Productivity features (Dec 2026) ─────────────────────────────────────
+# All new tables rather than new columns on existing ones, for the same reason
+# as PasswordReset: create_all adds tables to a live database, never columns.
+class UserSetting(TenantMixin, Base):
+    """Per-person preferences for things the platform does unprompted."""
+
+    __tablename__ = "user_settings"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    digest_enabled: Mapped[bool] = mapped_column(default=True)       # morning email
+    reminders_enabled: Mapped[bool] = mapped_column(default=True)    # task due-date emails
+    last_digest_at: Mapped[datetime | None] = mapped_column(_UTCDateTime, default=None)
+
+
+class Note(TenantMixin, Base):
+    """A personal note or saved web link. Private to its owner unless shared,
+    in which case a backing Document carries it into the knowledge base."""
+
+    __tablename__ = "notes"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    source_url: Mapped[str] = mapped_column(String(1000), default="")
+    pinned: Mapped[bool] = mapped_column(default=False)
+    shared: Mapped[bool] = mapped_column(default=False)
+    document_id: Mapped[str | None] = mapped_column(String(32), default=None)
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(_UTCDateTime, default=_now, onupdate=_now)
+
+
+class WorkflowHook(TenantMixin, Base):
+    """A secret URL that starts one workflow. Only a SHA-256 of the token is
+    kept; the token itself is shown once, when created or rotated."""
+
+    __tablename__ = "workflow_hooks"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    workflow_id: Mapped[str] = mapped_column(
+        ForeignKey("workflows.id", ondelete="CASCADE"), unique=True, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_by: Mapped[str | None] = mapped_column(String(32), default=None)
+    call_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_used_at: Mapped[datetime | None] = mapped_column(_UTCDateTime, default=None)
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime, default=_now)
+
+
+class QuizAttempt(TenantMixin, Base):
+    """One finished quiz or flashcard round, for the learner's progress."""
+
+    __tablename__ = "quiz_attempts"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    document_id: Mapped[str] = mapped_column(String(32), default="")
+    document_title: Mapped[str] = mapped_column(String(255), default="")
+    kind: Mapped[str] = mapped_column(String(12), default="quiz")      # quiz | flashcards
+    score: Mapped[int] = mapped_column(Integer, default=0)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime, default=_now)
+
+
+class Feed(TenantMixin, Base):
+    """An RSS/Atom subscription whose new items flow into the knowledge base."""
+
+    __tablename__ = "feeds"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
+    url: Mapped[str] = mapped_column(String(1000))
+    title: Mapped[str] = mapped_column(String(300), default="")
+    item_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_fetched_at: Mapped[datetime | None] = mapped_column(_UTCDateTime, default=None)
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(_UTCDateTime, default=_now)
+
+
+class FeedItem(TenantMixin, Base):
+    """An item already ingested from a feed — so a re-sync never duplicates."""
+
+    __tablename__ = "feed_items"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    feed_id: Mapped[str] = mapped_column(ForeignKey("feeds.id", ondelete="CASCADE"), index=True)
+    guid_hash: Mapped[str] = mapped_column(String(64), index=True)
+    document_id: Mapped[str | None] = mapped_column(String(32), default=None)
+    title: Mapped[str] = mapped_column(String(300), default="")
+    link: Mapped[str] = mapped_column(String(1000), default="")
     created_at: Mapped[datetime] = mapped_column(_UTCDateTime, default=_now)

@@ -168,3 +168,20 @@ def analyze(doc_id: str, body: AnalyzeIn, db: Session = Depends(get_db), user: U
     result = analyzer.analyze_document(db, doc, body.kind)
     audit.log(db, "document.analyze", user.id, f"{doc.filename} kind={body.kind} engine={result.get('engine')}")
     return {"doc_id": doc.id, "title": doc.title, **result}
+
+
+
+@router.get("/{doc_id}/mindmap")
+def mindmap(doc_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The document's main ideas as a tree, for the mind-map view."""
+    doc = db.get(Document, doc_id)
+    if doc is None:
+        raise HTTPException(404, "Document not found")
+    if doc.status != "indexed":
+        raise HTTPException(409, f"Document is not indexed yet (status: {doc.status})")
+    from app.services import mindmap as mm
+
+    try:
+        return {"doc_id": doc.id, **mm.build(db, doc)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc

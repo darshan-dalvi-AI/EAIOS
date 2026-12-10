@@ -21,6 +21,9 @@ const SettingsApp = lazy(() => import("../apps/SettingsApp"));
 const StudioApp = lazy(() => import("../apps/StudioApp"));
 const SQLApp = lazy(() => import("../apps/SQLApp"));
 const TasksApp = lazy(() => import("../apps/TasksApp"));
+const NotesApp = lazy(() => import("../apps/NotesApp"));
+const LearnApp = lazy(() => import("../apps/LearnApp"));
+const WriteApp = lazy(() => import("../apps/WriteApp"));
 const TerminalApp = lazy(() => import("../apps/TerminalApp"));
 const TracesApp = lazy(() => import("../apps/TracesApp"));
 const VideoApp = lazy(() => import("../apps/VideoApp"));
@@ -49,6 +52,9 @@ const COMPONENTS: Record<AppId, LazyExoticComponent<ComponentType>> = {
   traces: TracesApp,
   search: SearchApp,
   tasks: TasksApp,
+  notes: NotesApp,
+  learn: LearnApp,
+  write: WriteApp,
   sql: SQLApp,
   analytics: AnalyticsApp,
   dashboards: DashboardsApp,

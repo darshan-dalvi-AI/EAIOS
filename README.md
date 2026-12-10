@@ -6,7 +6,7 @@
 
 **A hybrid multimodal RAG, multi-agent AI platform for enterprise knowledge — presented as a literal operating system in the browser.**
 
-Boot screen → login → desktop with a taskbar, draggable windows, and a Ctrl+K command palette. Nineteen "apps" (AI Chat, Knowledge, Agents, **Graph**, **Automations**, **Traces**, Search, Tasks, SQL Studio, Analytics, Dashboards, Agent Studio, Connectors, Meeting, Video, **Code**, Admin, Terminal, Settings) run as windows on top of a FastAPI + multi-agent + hybrid-RAG backend with realtime WebSocket presence. Which apps sit on the taskbar adapts to the workspace's industry; the rest stay one click away in the drawer.
+Boot screen → login → desktop with a taskbar, draggable windows, and a Ctrl+K command palette. Twenty-two "apps" (AI Chat, Knowledge, Agents, **Graph**, **Automations**, **Traces**, Search, Tasks, **Notes**, **Learn**, **Write**, SQL Studio, Analytics, Dashboards, Agent Studio, Connectors, Meeting, Video, **Code**, Admin, Terminal, Settings) run as windows on top of a FastAPI + multi-agent + hybrid-RAG backend with realtime WebSocket presence. Which apps sit on the taskbar adapts to the workspace's industry; the rest stay one click away in the drawer.
 
 > Final-year B.E. Computer Engineering capstone · React + TypeScript + FastAPI + Qdrant + PostgreSQL · runs fully offline with zero API keys
 >
@@ -124,7 +124,7 @@ backend/app/
                · backup (daily snapshot + restore CLI) · keepalive
   llm/         provider abstraction (mock/ollama/openai/anthropic)
   seed.py      demo users + documents through the real pipeline
-backend/tests/ 524 tests — auth · RBAC · JWT · tenancy isolation · chunking · SQL guardrails
+backend/tests/ 560 tests — auth · RBAC · JWT · tenancy isolation · chunking · SQL guardrails
                · graph engine · KG · workflows · WS · concurrent editing · code-runner sandbox
                · password recovery · backups (restore round-trip) · model fallback · search at scale
 frontend/src/
@@ -213,13 +213,21 @@ docs/          architecture · API reference · roadmap · demo script · deploy
 | **Self-healing AI layer** — model fallback chain, honest status in `/api/health`, "AI model unavailable" label in Chat | ✅ implemented (`llm/provider.py`) |
 | **Search at scale** — workspaces past 5,000 chunks narrowed in the database by rarest terms; vector search scoped to the caller's workspace and rebuilt after redeploys | ✅ implemented (`rag/retrieval.py`, `rag/vectorstore.py`) |
 | **Production alerts** — GitHub emails the owner if the site is down or a deploy never goes live; health reports the live commit | ✅ implemented (`.github/workflows/`) |
+| **Task due dates + reminders** — due dates on the board (overdue in red), one email the day before | ✅ implemented (`services/digest.py`) |
+| **Morning digest** — one email per person: tasks due, new documents, what the team closed; skipped on quiet days; opt-out in Settings | ✅ implemented (`services/digest.py`) |
+| **Notes app** — private notes and saved web pages (SSRF-safe fetch); "share to knowledge base" makes one searchable and citable | ✅ implemented (`routes/notes.py`, `core/safe_http.py`) |
+| **Webhook trigger** — a secret URL (hashed at rest, rotatable) lets any outside system start an automation | ✅ implemented (`routes/workflows.py`) |
+| **Learn app** — quizzes and flashcards from any document, with scores; AI-written or built from the document's own sentences | ✅ implemented (`services/learn.py`) |
+| **News feeds** — follow RSS/Atom feeds; new articles become knowledge-base documents every 6 h (entity bombs refused) | ✅ implemented (`services/feeds.py`) |
+| **Write app** — reading grade, hard sentences, passive voice, adverbs, wordy phrases highlighted in place; one-click clearer rewrite | ✅ implemented (`services/writing.py`) |
+| **Document mind maps** — a document's sections and key terms as an SVG mind map, downloadable | ✅ implemented (`services/mindmap.py`, `apps/MindMapView.tsx`) |
 | MIT licensed | ✅ LICENSE |
 | LoRA fine-tuning | 🔜 stretch (see docs/ROADMAP.md) |
 
 ## Testing
 
 ```bash
-cd backend && pytest -q                       # 524 tests
+cd backend && pytest -q                       # 560 tests
 cd backend && pytest -q -n 4 --dist loadfile  # ~4x faster (pytest-xdist)
 ```
 

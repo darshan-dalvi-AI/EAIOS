@@ -11,9 +11,10 @@ from app.core.config import settings
 from app.core.database import best_effort
 from app.models import (
     AgentRun, AuditLog, Blob, Chunk, Commit, CommitFile, Connector, Conversation,
-    CustomAgent, DataTable, Document, Entity, EntityEdge, EntityMention, FileVersion,
-    GraphCheckpoint, MemoryEntry, Message, Organization, Project, ProjectFile,
-    SavedChart, Task, UsageEvent, User, Workflow, WorkflowRun,
+    CustomAgent, DataTable, Document, Entity, EntityEdge, EntityMention, Feed, FeedItem,
+    FileVersion, GraphCheckpoint, MemoryEntry, Message, Note, Organization, Project,
+    ProjectFile, QuizAttempt, SavedChart, Task, UsageEvent, User, UserSetting, Workflow,
+    WorkflowHook, WorkflowRun,
 )
 
 log = logging.getLogger("eaios.tenancy")
@@ -26,7 +27,8 @@ _DELETE_ORDER = [
     EntityMention, EntityEdge, Entity,      # graph leaves → entities
     Chunk,                                  # → documents
     Message, Conversation,                  # → conversations → users
-    WorkflowRun, Workflow,
+    WorkflowHook, WorkflowRun, Workflow,
+    Note, QuizAttempt, FeedItem, Feed, UserSetting,   # Dec 2026 productivity tables
     GraphCheckpoint, AgentRun, MemoryEntry, AuditLog,
     CustomAgent, Connector, SavedChart, Task, UsageEvent,
     DataTable,                              # metadata; physical dt_* dropped separately

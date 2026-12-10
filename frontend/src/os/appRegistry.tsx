@@ -6,6 +6,9 @@ import {
   Code2,
   Database,
   FolderSearch,
+  GraduationCap,
+  NotebookPen,
+  PenLine,
   LayoutDashboard,
   MessageSquare,
   Mic,
@@ -39,6 +42,9 @@ export const APP_META: Record<AppId, { name: string; hue: number; Icon: LucideIc
   meeting:     { name: "Meeting",     hue: 15,  Icon: Mic,            tagline: "Record → transcript → minutes" },
   video:       { name: "Video Call",  hue: 340, Icon: Video,          tagline: "AI video calls — captions, MoM, effects" },
   code:        { name: "Code",        hue: 205, Icon: Code2,          tagline: "Collaborative code editing, live" },
+  notes:       { name: "Notes",       hue: 48,  Icon: NotebookPen,    tagline: "Private notes & saved links" },
+  learn:       { name: "Learn",       hue: 300, Icon: GraduationCap,  tagline: "Quizzes & flashcards from your docs" },
+  write:       { name: "Write",       hue: 12,  Icon: PenLine,        tagline: "Make any text clear & readable" },
   admin:       { name: "Admin",       hue: 350, Icon: ShieldCheck,    tagline: "Users, audit, models" },
   terminal:    { name: "Terminal",    hue: 220, Icon: TerminalSquare, tagline: "K-OS shell" },
   settings:    { name: "Settings",    hue: 285, Icon: Settings,       tagline: "System preferences" },
@@ -46,7 +52,8 @@ export const APP_META: Record<AppId, { name: string; hue: number; Icon: LucideIc
 
 export const APP_ORDER: AppId[] = [
   "chat", "search", "knowledge", "connectors", "agents", "studio", "graph", "automations", "traces",
-  "sql", "analytics", "dashboards", "tasks", "code", "meeting", "video", "admin", "terminal", "settings",
+  "sql", "analytics", "dashboards", "tasks", "notes", "learn", "write", "code", "meeting", "video", "admin",
+  "terminal", "settings",
 ];
 
 export function AppTile({ id, size = "" }: { id: AppId; size?: "" | "sm" | "md" }) {

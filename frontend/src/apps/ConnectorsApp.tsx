@@ -3,9 +3,12 @@
    · Google Drive / Gmail: ONE-CLICK "Connect with Google" (popup consent via
      Google Identity Services) when the admin has set GOOGLE_CLIENT_ID —
      otherwise a paste-an-OAuth-token fallback (OAuth Playground, ~30s). */
-import { Check, Cloud, Globe, KeyRound, Loader2, Mail, RefreshCw, Sparkles } from "lucide-react";
+import { Check, Cloud, Globe, KeyRound, Loader2, Mail, Plus, RefreshCw, Rss, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { apiConnectorConfig, apiConnectors, apiSyncConnector, type ConnectorRow } from "../lib/api";
+import {
+  apiConnectorConfig, apiConnectors, apiFeedAdd, apiFeedRemove, apiFeedSync, apiFeeds, apiSyncConnector,
+  type ConnectorRow, type FeedRow,
+} from "../lib/api";
 import { useOS } from "../store";
 
 const PROVIDERS = [
@@ -195,6 +198,68 @@ export default function ConnectorsApp() {
           );
         })}
       </div>
+      {live && <FeedsPanel />}
     </div>
+  );
+}
+
+/* News feeds (RSS / Atom): follow industry news, regulators or competitors;
+   new articles are added to the knowledge base every few hours. */
+function FeedsPanel() {
+  const [feeds, setFeeds] = useState<FeedRow[] | null>(null);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+
+  const load = () => apiFeeds().then(setFeeds).catch(() => setFeeds([]));
+  useEffect(() => { void load(); }, []);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    if (!url.trim()) return;
+    setBusy(true); setErr("");
+    try {
+      const f = await apiFeedAdd(url.trim());
+      setFeeds((x) => [f, ...(x ?? [])]);
+      setUrl("");
+      window.setTimeout(() => void load(), 6000);     // first items arrive in the background
+    } catch (e2) { setErr(e2 instanceof Error ? e2.message : "Couldn't follow that feed."); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <section className="card" style={{ margin: "0 14px 14px" }} data-testid="feeds-panel">
+      <h3 className="h-display" style={{ fontSize: 13.5, display: "flex", gap: 8, alignItems: "center", margin: "0 0 6px" }}>
+        <Rss size={14} style={{ color: "#fb923c" }} /> News feeds
+      </h3>
+      <p className="muted" style={{ fontSize: 12, margin: "0 0 10px" }}>
+        Follow any RSS or Atom feed — industry news, a regulator, a competitor's blog. New articles become
+        searchable, citable documents every 6 hours.
+      </p>
+      <form onSubmit={add} style={{ display: "flex", gap: 8 }}>
+        <div className="field" style={{ flex: 1 }}>
+          <Rss size={13} className="faint" aria-hidden />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/feed.xml" aria-label="Feed URL" />
+        </div>
+        <button className="btn primary sm" disabled={busy || !url.trim()}>
+          {busy ? <Loader2 size={13} className="spin" /> : <Plus size={13} />} Follow
+        </button>
+      </form>
+      {err && <p style={{ color: "var(--bad)", fontSize: 11.5, margin: "8px 0 0" }} role="alert">{err}</p>}
+      <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+        {feeds?.length === 0 && <p className="faint" style={{ fontSize: 11.5, margin: 0 }}>Not following any feeds yet.</p>}
+        {feeds?.map((f) => (
+          <div key={f.id} style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12 }}>
+            <Rss size={12} className="faint" />
+            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={f.url}>
+              <b>{f.title}</b> <span className="faint">· {f.item_count} article(s){f.last_fetched_at ? ` · checked ${new Date(f.last_fetched_at).toLocaleString()}` : " · first fetch pending"}</span>
+            </span>
+            {f.last_error && <span className="pill warn" title={f.last_error}>error</span>}
+            <button className="btn sm ghost" onClick={() => apiFeedSync(f.id).then(() => window.setTimeout(() => void load(), 5000))} title="Check now" aria-label={`Check ${f.title} now`}><RefreshCw size={12} /></button>
+            <button className="btn sm ghost" onClick={() => apiFeedRemove(f.id).then(load)} title="Stop following (saved articles stay)" aria-label={`Stop following ${f.title}`}><Trash2 size={12} /></button>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

@@ -1,7 +1,8 @@
-import { Brain, Cpu, Database, Download, Gem, KeyRound, Mic, Palette, PlayCircle, Rocket, ServerCog, ShieldCheck, Info, Swords, Trash2 } from "lucide-react";
+import { Bell, Brain, Cpu, Database, Download, Gem, KeyRound, Mic, Palette, PlayCircle, Rocket, ServerCog, ShieldCheck, Info, Swords, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
-  apiBackupNow, apiChangePassword, apiCompare, apiDownloadBackup, apiListBackups, apiTestEmail, type BackupItem, apiDeleteMyData, apiExportMyData, apiForgetMemory, apiHealth, apiModelConfig, apiMyMemories,
+  apiBackupNow, apiChangePassword, apiCompare, apiDigestPreview, apiDownloadBackup, apiListBackups, apiPrefs, apiSetPrefs,
+  apiTestEmail, type BackupItem, type Prefs, apiDeleteMyData, apiExportMyData, apiForgetMemory, apiHealth, apiModelConfig, apiMyMemories,
   apiSetModel, type CompareResult, type HealthInfo, type MemoryItem, type ModelConfig,
 } from "../lib/api";
 import { PlanPanel } from "../os/UpgradeDialog";
@@ -329,6 +330,7 @@ export default function SettingsApp() {
           </div>
         </section>
 
+        {live && <NotificationsSection />}
         {live && <PasswordSection />}
         {live && isOwner && <BackupSection />}
 
@@ -348,6 +350,57 @@ export default function SettingsApp() {
         </section>
       </div>
     </div>
+  );
+}
+
+function NotificationsSection() {
+  const [prefs, setPrefs] = useState<Prefs | null>(null);
+  const [preview, setPreview] = useState<{ busy: boolean; text: string; ok?: boolean }>({ busy: false, text: "" });
+
+  useEffect(() => { apiPrefs().then(setPrefs).catch(() => {}); }, []);
+
+  async function toggle(key: "digest_enabled" | "reminders_enabled") {
+    if (!prefs) return;
+    const next = { ...prefs, [key]: !prefs[key] };
+    setPrefs(next);
+    try { setPrefs(await apiSetPrefs({ [key]: next[key] })); } catch { setPrefs(prefs); }
+  }
+  async function sendPreview() {
+    setPreview({ busy: true, text: "" });
+    try {
+      const r = await apiDigestPreview(true);
+      setPreview({ busy: false, ok: r.sent,
+        text: r.sent ? `Sent “${r.subject}” — check your inbox.`
+          : prefs?.email_available ? "Couldn't send it — check the email status under Connection." : "Email isn't set up on this deployment yet." });
+    } catch (e) { setPreview({ busy: false, ok: false, text: e instanceof Error ? e.message : "Couldn't send." }); }
+  }
+
+  const row = (key: "digest_enabled" | "reminders_enabled", title: string, hint: string) => (
+    <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "8px 0" }}>
+      <span style={{ flex: 1 }}>
+        <b style={{ fontSize: 12.5, display: "block" }}>{title}</b>
+        <span className="faint" style={{ fontSize: 11.5 }}>{hint}</span>
+      </span>
+      <button className={`toggle ${prefs?.[key] ? "on" : ""}`} onClick={() => void toggle(key)} disabled={!prefs}
+              aria-pressed={!!prefs?.[key]} aria-label={title} data-testid={`pref-${key}`} />
+    </div>
+  );
+
+  return (
+    <section className="card" data-testid="settings-notifications">
+      <h3 className="h-display" style={{ fontSize: 13.5, display: "flex", alignItems: "center", gap: 8 }}>
+        <Bell size={14} style={{ color: "var(--accent)" }} /> Notifications
+      </h3>
+      {prefs && !prefs.email_available && (
+        <p className="faint" style={{ fontSize: 11.5, margin: "6px 0 0" }}>Email isn't set up on this deployment yet, so nothing is sent.</p>
+      )}
+      {row("digest_enabled", "Morning digest", "One email each morning: your tasks due, new documents, what the team finished. Skipped on quiet days.")}
+      {row("reminders_enabled", "Due-date reminders", "An email the day before a task assigned to you is due.")}
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 6 }}>
+        <button className="btn sm" onClick={sendPreview} disabled={preview.busy}>{preview.busy ? "Sending…" : "Send me today's digest now"}</button>
+        {preview.text && <span style={{ fontSize: 11.5, color: preview.ok ? "var(--good)" : "var(--text-dim)" }} role="status">{preview.text}</span>}
+      </div>
+    </section>
   );
 }
 

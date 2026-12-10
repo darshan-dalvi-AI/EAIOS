@@ -868,7 +868,9 @@ export async function apiUpdateUser(id: string, patch: { role?: string; is_activ
 }
 
 /* ── Tasks (kanban) ── */
-export interface TaskRow { id: string; title: string; status: "todo" | "doing" | "done"; source: string; assignee_id: string | null; assignee: string | null; created_at: string }
+export interface TaskRow { id: string; title: string; status: "todo" | "doing" | "done"; source: string; assignee_id: string | null; assignee: string | null; created_at: string;
+  /** YYYY-MM-DD, or null for no due date. */
+  due_date?: string | null }
 let demoTasks: TaskRow[] | null = null;
 const seedDemoTasks = (): TaskRow[] => (demoTasks ??= [
   { id: "dt1", title: "Update the security policy by Friday", status: "todo", source: "meeting", assignee_id: null, assignee: null, created_at: new Date().toISOString() },
@@ -881,14 +883,14 @@ export async function apiTasks(): Promise<TaskRow[]> {
   await delay(150);
   return seedDemoTasks();
 }
-export async function apiTaskCreate(title: string): Promise<TaskRow> {
+export async function apiTaskCreate(title: string, due_date: string | null = null): Promise<TaskRow> {
   const { live, token } = useOS.getState();
-  if (live && token) { try { return await request("/tasks", { method: "POST", body: JSON.stringify({ title }) }); } catch { /* demo */ } }
-  const t: TaskRow = { id: `d-${Date.now()}`, title, status: "todo", source: "manual", assignee_id: null, assignee: null, created_at: new Date().toISOString() };
+  if (live && token) { try { return await request("/tasks", { method: "POST", body: JSON.stringify({ title, due_date }) }); } catch { /* demo */ } }
+  const t: TaskRow = { id: `d-${Date.now()}`, title, status: "todo", source: "manual", assignee_id: null, assignee: null, created_at: new Date().toISOString(), due_date };
   seedDemoTasks().unshift(t);
   return t;
 }
-export async function apiTaskPatch(id: string, patch: Partial<Pick<TaskRow, "status" | "assignee_id" | "title">>): Promise<TaskRow> {
+export async function apiTaskPatch(id: string, patch: Partial<Pick<TaskRow, "status" | "assignee_id" | "title" | "due_date">>): Promise<TaskRow> {
   const { live, token } = useOS.getState();
   if (live && token) { try { return await request(`/tasks/${id}`, { method: "PATCH", body: JSON.stringify(patch) }); } catch { /* demo */ } }
   const list = seedDemoTasks(); const i = list.findIndex((x) => x.id === id);
@@ -1396,3 +1398,81 @@ export const apiCodeAssist = (
     `/projects/files/${fileId}/assist`,
     { method: "POST", body: JSON.stringify({ action, selection, question }) },
   );
+
+
+/* ══ Dec 2026 productivity features ══════════════════════════════════════ */
+function needLive(): void {
+  if (!useOS.getState().live) throw new Error("Sign in to a live workspace to use this.");
+}
+
+/* ── Notifications ── */
+export interface Prefs { digest_enabled: boolean; reminders_enabled: boolean; email_available: boolean; last_digest_at: string | null }
+export const apiPrefs = () => request<Prefs>("/me/preferences");
+export const apiSetPrefs = (p: Partial<Pick<Prefs, "digest_enabled" | "reminders_enabled">>) =>
+  request<Prefs>("/me/preferences", { method: "PUT", body: JSON.stringify(p) });
+export interface DigestPreview { subject: string; text: string; empty: boolean; due: number; open_tasks: number; new_documents: number; closed_tasks: number; sent: boolean }
+export const apiDigestPreview = (send = false) =>
+  request<DigestPreview>(`/me/digest/preview${send ? "?send=true" : ""}`, { method: "POST" });
+
+/* ── Notes ── */
+export interface NoteRow { id: string; title: string; body: string; source_url: string; pinned: boolean; shared: boolean; document_id: string | null; created_at: string; updated_at: string }
+export async function apiNotes(q = ""): Promise<NoteRow[]> { needLive(); return request(`/notes${q ? `?q=${encodeURIComponent(q)}` : ""}`); }
+export async function apiNoteCreate(n: { title: string; body: string; shared?: boolean }): Promise<NoteRow> {
+  needLive(); return request("/notes", { method: "POST", body: JSON.stringify(n) });
+}
+export const apiNotePatch = (id: string, patch: Partial<Pick<NoteRow, "title" | "body" | "pinned" | "shared">>) =>
+  request<NoteRow>(`/notes/${id}`, { method: "PATCH", body: JSON.stringify(patch) });
+export const apiNoteDelete = (id: string) => request<void>(`/notes/${id}`, { method: "DELETE" });
+export async function apiNoteClip(url: string): Promise<NoteRow> {
+  needLive(); return request("/notes/clip", { method: "POST", body: JSON.stringify({ url }) });
+}
+
+/* ── News feeds ── */
+export interface FeedRow { id: string; url: string; title: string; item_count: number; last_fetched_at: string | null; last_error: string }
+export async function apiFeeds(): Promise<FeedRow[]> { needLive(); return request("/feeds"); }
+export const apiFeedAdd = (url: string) => request<FeedRow>("/feeds", { method: "POST", body: JSON.stringify({ url }) });
+export const apiFeedSync = (id: string) => request<FeedRow>(`/feeds/${id}/sync`, { method: "POST" });
+export const apiFeedRemove = (id: string) => request<void>(`/feeds/${id}`, { method: "DELETE" });
+
+/* ── Learn ── */
+export interface QuizQ { question: string; options: string[]; answer_index: number; explanation: string }
+export interface Quiz { document_id: string; title: string; engine: "ai" | "rules"; questions: QuizQ[] }
+export interface Cards { document_id: string; title: string; engine: "ai" | "rules"; cards: { front: string; back: string }[] }
+export interface Attempt { id: string; document_id: string; document_title: string; kind: string; score: number; total: number; created_at: string }
+export async function apiMakeQuiz(document_id: string, count = 5): Promise<Quiz> {
+  needLive(); return request("/learn/quiz", { method: "POST", body: JSON.stringify({ document_id, count }) });
+}
+export async function apiMakeCards(document_id: string, count = 8): Promise<Cards> {
+  needLive(); return request("/learn/flashcards", { method: "POST", body: JSON.stringify({ document_id, count }) });
+}
+export const apiRecordAttempt = (a: { document_id: string; kind: "quiz" | "flashcards"; score: number; total: number }) =>
+  request<{ id: string }>("/learn/attempts", { method: "POST", body: JSON.stringify(a) });
+export async function apiAttempts(): Promise<Attempt[]> { needLive(); return request("/learn/attempts"); }
+
+/* ── Write ── */
+export interface WritingMark { start: number; end: number; words: number; grade: number; level: "ok" | "hard" | "very_hard" }
+export interface WritingIssue { start: number; end: number; kind: "passive" | "adverb" | "phrase"; text: string; suggestion: string }
+export interface WritingReport {
+  grade: number; reading_ease: number; label: "Good" | "OK" | "Hard"; words: number; sentences: number; reading_time_s: number;
+  counts: { hard: number; very_hard: number; passive: number; adverb: number; phrase: number };
+  sentence_marks: WritingMark[]; issues: WritingIssue[];
+}
+export async function apiAnalyzeWriting(text: string): Promise<WritingReport> {
+  needLive(); return request("/writing/analyze", { method: "POST", body: JSON.stringify({ text }) });
+}
+export async function apiRewrite(text: string): Promise<{ text: string; engine: "ai" | "rules"; analysis: WritingReport }> {
+  needLive(); return request("/writing/rewrite", { method: "POST", body: JSON.stringify({ text }) });
+}
+
+/* ── Mind map ── */
+export interface MindNode { topic: string; children?: MindNode[] }
+export async function apiMindMap(docId: string): Promise<{ doc_id: string; title: string; engine: "ai" | "rules"; root: MindNode }> {
+  needLive(); return request(`/documents/${docId}/mindmap`);
+}
+
+/* ── Webhook trigger ── */
+export const apiHookStatus = (wfId: string) =>
+  request<{ exists: boolean; call_count?: number; created_at?: string; last_used_at?: string | null }>(`/workflows/${wfId}/hook`);
+export const apiHookCreate = (wfId: string) =>
+  request<{ url: string; example: string }>(`/workflows/${wfId}/hook`, { method: "POST" });
+export const apiHookDelete = (wfId: string) => request<void>(`/workflows/${wfId}/hook`, { method: "DELETE" });

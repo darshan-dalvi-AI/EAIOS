@@ -25,8 +25,9 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
-    AgentRun, Connector, Conversation, CustomAgent, Document, MemoryEntry,
-    Message, SavedChart, Task, UsageEvent, User, Workflow,
+    AgentRun, Connector, Conversation, CustomAgent, Document, Feed, MemoryEntry,
+    Message, Note, Project, QuizAttempt, SavedChart, Task, UsageEvent, User, UserSetting,
+    Workflow,
 )
 
 log = logging.getLogger("eaios.staff")
@@ -92,6 +93,11 @@ def remove_user(db: Session, actor: User, target: User) -> dict:
         (CustomAgent, CustomAgent.owner_id),
         (SavedChart, SavedChart.owner_id),
         (Task, Task.owner_id),
+        # Code projects and news subscriptions are company work too. Projects
+        # were missing here, so anyone who had opened the Code app could not
+        # be removed at all (projects.owner_id still referenced them).
+        (Project, Project.owner_id),
+        (Feed, Feed.owner_id),
     ):
         db.execute(update(model).where(field == target.id).values(owner_id=actor.id))
 
@@ -110,7 +116,10 @@ def remove_user(db: Session, actor: User, target: User) -> dict:
         db.query(Message).filter(Message.conversation_id == convo.id).delete(synchronize_session=False)
         db.delete(convo)
 
-    for model, field in ((MemoryEntry, MemoryEntry.user_id), (AgentRun, AgentRun.user_id)):
+    for model, field in ((MemoryEntry, MemoryEntry.user_id), (AgentRun, AgentRun.user_id),
+                         # Personal: their private notes, quiz scores, preferences.
+                         (Note, Note.owner_id), (QuizAttempt, QuizAttempt.user_id),
+                         (UserSetting, UserSetting.user_id)):
         db.query(model).filter(field == target.id).delete(synchronize_session=False)
 
     # Their connector holds an access token for *their* Google account. Handing

@@ -12,8 +12,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes import (
     admin, agents, analytics, auth, chat, connectors, dashboards, documents,
-    graph, me, orgs, projects, reports, runner, search, studio, tasks, traces,
-    users, workflows, ws,
+    feeds, graph, learn, me, notes, orgs, projects, reports, runner, search, studio, tasks,
+    traces, users, workflows, ws,
 )
 from app.core.config import settings
 from app.core.database import SessionLocal, init_db
@@ -143,6 +143,20 @@ async def _schedule_loop() -> None:
                 from app.services import demo
 
                 demo.sweep_expired(db)
+        # Emails the platform sends on its own, then news feeds. A fresh,
+        # UNSCOPED session each: the one above may still carry the tenant of
+        # the last scheduled workflow, which would silently narrow every query.
+        from app.services import digest, feeds
+
+        for name, job in (("task reminders", digest.send_due_reminders),
+                          ("morning digest", digest.run_due),
+                          ("news feeds", feeds.sync_due)):
+            try:
+                with SessionLocal() as jobdb:
+                    job(jobdb)
+            except Exception:  # noqa: BLE001 — one job must not stop the others
+                log.exception("scheduler job '%s' failed", name)
+
         # Daily database backup. Outside the session above: it reads every
         # table through its own connection and can take a while.
         from app.services import backup
@@ -389,6 +403,7 @@ for router in (
     reports.router, dashboards.router, studio.router, connectors.router,
     tasks.router, search.router, me.router, orgs.router, ws.router,
     projects.router, runner.router,
+    notes.router, feeds.router, learn.router, workflows.hooks_router,
 ):
     app.include_router(router, prefix="/api")
 

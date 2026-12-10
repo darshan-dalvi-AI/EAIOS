@@ -128,6 +128,10 @@ class Settings(BaseSettings):
 
     # Database backups (see app/services/backup.py). Stored in a private
     # Supabase Storage bucket when SUPABASE_* is set, else a local folder.
+    # Morning digest email (services/digest.py). 03:00 UTC = 08:30 IST.
+    DIGEST_ENABLED: bool = True
+    DIGEST_HOUR_UTC: int = 3
+
     BACKUP_ENABLED: bool = True
     BACKUP_INTERVAL_HOURS: int = 24
     BACKUP_KEEP: int = 7               # newest N kept; Supabase free storage is 1 GB

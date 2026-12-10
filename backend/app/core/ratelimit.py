@@ -76,7 +76,13 @@ def build_rules() -> list[tuple[str, str, Rule]]:
         # a guess at a credential. Keyed on the account too, like login.
         ("POST", "/api/auth/password/forgot", _r("pw-forgot", 5, 3600, by_user=False, by_account=True, backoff=True)),
         ("POST", "/api/auth/password/reset",  _r("pw-reset", 10, 900, by_user=False, by_account=True, backoff=True)),
+        # Public, unauthenticated: an outside system starting an automation.
+        ("POST", "/api/hooks",         _r("hooks",    30, 60, by_user=False)),
         # ── tier 2: expensive or externally-reaching authenticated work ──
+        ("POST", "/api/notes/clip",    _r("clip",     30, 3600)),
+        ("POST", "/api/feeds",         _r("feeds",    20, 3600)),
+        ("POST", "/api/learn",         _r("learn",    30, 60)),
+        ("POST", "/api/writing",       _r("writing",  60, 60)),
         ("POST", "/api/documents",     _r("upload",   40, 3600)),
         ("POST", "/api/connectors",    _r("connector", 20, 3600)),
         ("POST", "/api/agents/sql",    _r("sql",      60, 60)),

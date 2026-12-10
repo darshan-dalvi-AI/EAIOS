@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.models import (
-    AuditLog, Conversation, Document, MemoryEntry, Message, SavedChart, Task, UsageEvent, User,
+    AuditLog, Conversation, Document, MemoryEntry, Message, Note, QuizAttempt, SavedChart, Task,
+    UsageEvent, User, UserSetting,
 )
 from app.services import audit
 
@@ -30,8 +31,14 @@ def export_my_data(db: Session = Depends(get_db), user: User = Depends(get_curre
     logs = db.scalars(select(AuditLog).where(AuditLog.user_id == user.id).order_by(AuditLog.created_at.desc()).limit(500)).all()
     memories = db.scalars(select(MemoryEntry).where(MemoryEntry.user_id == user.id)
                           .order_by(MemoryEntry.created_at.desc())).all()
+    notes = db.scalars(select(Note).where(Note.owner_id == user.id)).all()
+    attempts = db.scalars(select(QuizAttempt).where(QuizAttempt.user_id == user.id)).all()
     audit.log(db, "compliance.export", user.id, "self-service data export")
     return {
+        "notes": [{"title": n.title, "body": n.body, "source_url": n.source_url, "shared": n.shared,
+                   "created_at": n.created_at.isoformat()} for n in notes],
+        "quiz_results": [{"document": a.document_title, "kind": a.kind, "score": a.score, "total": a.total,
+                          "at": a.created_at.isoformat()} for a in attempts],
         "user": {"email": user.email, "full_name": user.full_name, "role": user.role,
                  "created_at": user.created_at.isoformat()},
         "conversations": conv_out,
@@ -64,6 +71,10 @@ def delete_my_data(db: Session = Depends(get_db), user: User = Depends(get_curre
     # The assistant's remembered facts about the person are personal data by
     # any definition. Erase left them behind until now.
     removed["memories"] = db.execute(sqldelete(MemoryEntry).where(MemoryEntry.user_id == user.id)).rowcount or 0
+    # Notes are personal; one that was shared lives on as a knowledge-base
+    # document, which (like other uploads) only an admin removes.
+    removed["notes"] = db.execute(sqldelete(Note).where(Note.owner_id == user.id)).rowcount or 0
+    removed["quiz_results"] = db.execute(sqldelete(QuizAttempt).where(QuizAttempt.user_id == user.id)).rowcount or 0
     db.commit()
     audit.log(db, "compliance.erase", user.id, f"self-service erase: {removed}")
     return {"removed": removed, "note": "Account and shared documents kept. Ask an admin to delete uploads or the account itself."}
@@ -127,3 +138,52 @@ def change_password(body: PasswordChangeIn, db: Session = Depends(get_db),
     audit.log(db, "auth.password.changed", user.id, user.email)
     return {"detail": "Password changed. Other sessions have been signed out.",
             "token": {"access_token": create_token(user.id, user.role), "token_type": "bearer"}}
+
+
+# ── Notification preferences + digest preview ────────────────────────────
+class PrefsIn(BaseModel):
+    digest_enabled: bool | None = None
+    reminders_enabled: bool | None = None
+
+
+def _prefs(db: Session, user: User) -> UserSetting:
+    row = db.get(UserSetting, user.id)
+    if row is None:
+        row = UserSetting(user_id=user.id)
+        db.add(row)
+        db.commit()
+        db.refresh(row)
+    return row
+
+
+@router.get("/preferences")
+def get_preferences(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    from app.services import emailer
+
+    p = _prefs(db, user)
+    return {"digest_enabled": p.digest_enabled, "reminders_enabled": p.reminders_enabled,
+            "email_available": emailer.is_configured(),
+            "last_digest_at": p.last_digest_at.isoformat() if p.last_digest_at else None}
+
+
+@router.put("/preferences")
+def set_preferences(body: PrefsIn, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    p = _prefs(db, user)
+    if body.digest_enabled is not None:
+        p.digest_enabled = body.digest_enabled
+    if body.reminders_enabled is not None:
+        p.reminders_enabled = body.reminders_enabled
+    db.commit()
+    return get_preferences(db, user)
+
+
+@router.post("/digest/preview")
+def digest_preview(send: bool = False, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """What this morning's digest would say — and, with ?send=true, email it now."""
+    from app.services import digest
+
+    content = digest.build(db, user)
+    sent = False
+    if send:
+        sent = digest.send(db, user, content, force=True)
+    return {**content, "sent": sent}

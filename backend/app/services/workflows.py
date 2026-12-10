@@ -262,4 +262,9 @@ def run_due_scheduled(db: Session, now: datetime | None = None) -> int:
             fired += 1
         except Exception:  # noqa: BLE001
             log.exception("scheduled workflow %s failed", wf.id)
+            db.rollback()
+        finally:
+            # Leave the session as it came: unscoped. Otherwise everything the
+            # scheduler does next in this session is filtered to this tenant.
+            db.info.pop("org_id", None)
     return fired

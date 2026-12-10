@@ -1,4 +1,5 @@
-import { Camera, FileSpreadsheet, FileText, Image, Layers, Loader2, Presentation, ScanSearch, Search, Trash2, Upload, X } from "lucide-react";
+import { Camera, FileSpreadsheet, FileText, Image, Layers, Loader2, Network, Presentation, ScanSearch, Search, Trash2, Upload, X } from "lucide-react";
+import MindMapView from "./MindMapView";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiAnalyze, apiClearSamples, apiDeleteDocument, apiDocuments, apiUploadDocument, isSupportedFile, UPLOAD_ACCEPT, type AnalyzeCard } from "../lib/api";
 import { useOS } from "../store";
@@ -37,6 +38,7 @@ export default function KnowledgeApp() {
   }, [kq]);
   const [selected, setSelected] = useState<Doc | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeCard | null>(null);
+  const [mindmapFor, setMindmapFor] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState<string | null>(null);
 
   /* ── real uploads ── */
@@ -328,6 +330,11 @@ export default function KnowledgeApp() {
               ))}
             </div>
           </div>
+          <button className="btn sm" style={{ justifyContent: "center" }} data-testid="open-mindmap"
+                  disabled={!live || selected.status !== "indexed"} onClick={() => setMindmapFor(selected.id)}
+                  title={live ? "See this document's main ideas as a mind map" : "Available in a live workspace"}>
+            <Network size={12} /> Mind map
+          </button>
           {analysis && (
             <div className="scorecard">
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -354,6 +361,7 @@ export default function KnowledgeApp() {
           <button className="btn sm" style={{ justifyContent: "center" }}>Re-run pipeline</button>
         </aside>
       )}
+      {mindmapFor && <MindMapView docId={mindmapFor} onClose={() => setMindmapFor(null)} />}
     </div>
   );
 }

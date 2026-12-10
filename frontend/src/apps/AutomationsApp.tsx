@@ -4,10 +4,14 @@
    single-file demo build. Workflows execute on the backend agent runtime;
    demo mode simulates the same walk client-side. */
 import {
-  Bell, Bot, Check, CirclePlay, GitFork, Play, Plus, Save, ShieldQuestion, Trash2, Workflow as WorkflowIcon, X, Zap,
+  Bell, Bot, Check, CirclePlay, Copy, GitFork, KeyRound, Play, Plus, Save, ShieldQuestion, Trash2, Webhook,
+  Workflow as WorkflowIcon, X, Zap,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { apiApproveRun, apiDeleteWorkflow, apiRunWorkflow, apiSaveWorkflow, apiWorkflows } from "../lib/api";
+import {
+  apiApproveRun, apiDeleteWorkflow, apiHookCreate, apiHookDelete, apiHookStatus, apiRunWorkflow, apiSaveWorkflow,
+  apiWorkflows,
+} from "../lib/api";
 import { AGENTS } from "../lib/mock";
 import { useOS } from "../store";
 import type { WfNode, WfNodeType, WorkflowDef, WorkflowRunInfo } from "../types";
@@ -223,6 +227,7 @@ export default function AutomationsApp() {
                 <option value="manual">manual</option>
                 <option value="upload">on upload</option>
                 <option value="schedule">schedule</option>
+                <option value="webhook">webhook (outside system)</option>
               </select>
               {(Object.keys(NODE_STYLE) as WfNodeType[]).map((t) => {
                 const { Icon, hue, title } = NODE_STYLE[t];
@@ -411,6 +416,7 @@ export default function AutomationsApp() {
               </p>
             </>
           )}
+          {selected.type === "trigger" && wf.trigger === "webhook" && <HookPanel wf={wf} />}
           {selected.type === "approve" && (
             <>
               <label className="faint" style={{ fontSize: 11, display: "block", margin: "12px 0 4px" }}>Approval prompt</label>
@@ -435,6 +441,81 @@ export default function AutomationsApp() {
           </p>
         </aside>
       )}
+    </div>
+  );
+}
+
+
+/* Webhook trigger: a secret URL any outside system (a form, a CRM, Zapier)
+   can POST to. Shown once when created; rotating kills the old one. */
+function HookPanel({ wf }: { wf: WorkflowDef }) {
+  const saved = !wf.id.startsWith("new-");
+  const [status, setStatus] = useState<{ exists: boolean; call_count?: number; last_used_at?: string | null } | null>(null);
+  const [fresh, setFresh] = useState<{ url: string; example: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [copied, setCopied] = useState(false);
+  const live = useOS((s) => s.live);
+
+  useEffect(() => {
+    if (!saved || !live) return;
+    apiHookStatus(wf.id).then(setStatus).catch(() => setStatus(null));
+  }, [wf.id, saved, live]);
+
+  async function create() {
+    setBusy(true); setErr("");
+    try {
+      const r = await apiHookCreate(wf.id);
+      setFresh(r);
+      setStatus({ exists: true, call_count: 0, last_used_at: null });
+    } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't create the URL."); }
+    finally { setBusy(false); }
+  }
+  async function remove() {
+    if (!window.confirm("Turn off this webhook? Anything calling the URL will start getting 404.")) return;
+    await apiHookDelete(wf.id).catch(() => {});
+    setStatus({ exists: false }); setFresh(null);
+  }
+
+  return (
+    <div style={{ marginTop: 12 }} data-testid="hook-panel">
+      <label className="faint" style={{ fontSize: 11, display: "flex", gap: 5, alignItems: "center", marginBottom: 6 }}>
+        <Webhook size={12} /> Webhook URL
+      </label>
+      {!live ? <p className="faint" style={{ fontSize: 10.5 }}>Available in a live workspace.</p>
+        : !saved ? <p className="faint" style={{ fontSize: 10.5, lineHeight: 1.5 }}>Save the automation first, then create its URL here.</p>
+        : (
+          <>
+            {fresh ? (
+              <>
+                <div className="code-block" style={{ fontSize: 10.5, wordBreak: "break-all" }}>{fresh.url}</div>
+                <button className="btn sm" style={{ marginTop: 6 }}
+                        onClick={() => navigator.clipboard?.writeText(fresh.url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
+                  <Copy size={11} /> {copied ? "Copied" : "Copy URL"}
+                </button>
+                <p className="faint" style={{ fontSize: 10.5, lineHeight: 1.5 }}>
+                  Shown once — store it now. POST JSON or text to it; <span className="mono">{"{\"text\": \"...\"}"}</span> becomes the run's input.
+                </p>
+              </>
+            ) : status?.exists ? (
+              <p className="faint" style={{ fontSize: 10.5, lineHeight: 1.5 }}>
+                Active · called {status.call_count ?? 0} time(s){status.last_used_at ? `, last ${new Date(status.last_used_at).toLocaleString()}` : ""}.
+                The URL was shown when it was created; rotate to get a new one.
+              </p>
+            ) : (
+              <p className="faint" style={{ fontSize: 10.5, lineHeight: 1.5 }}>
+                Give outside tools a secret URL that starts this automation.
+              </p>
+            )}
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <button className="btn primary sm" onClick={create} disabled={busy}>
+                <KeyRound size={11} /> {status?.exists ? "Rotate URL" : "Create URL"}
+              </button>
+              {status?.exists && <button className="btn sm danger" onClick={remove}><Trash2 size={11} /> Turn off</button>}
+            </div>
+            {err && <p style={{ color: "var(--bad)", fontSize: 11 }}>{err}</p>}
+          </>
+        )}
     </div>
   );
 }
