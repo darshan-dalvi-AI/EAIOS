@@ -28,7 +28,10 @@ const ANALYZE_KINDS = [
 ] as const;
 
 export default function KnowledgeApp() {
-  const [docs, setDocs] = useState<Doc[]>(DOCS);
+  // Sample documents only in offline demo mode. In a live workspace they would
+  // flash up before the real list arrives — and their ids exist nowhere, so
+  // acting on one (analyze, mind map) answered "Document not found".
+  const [docs, setDocs] = useState<Doc[]>(() => (useOS.getState().live ? [] : DOCS));
   const [query, setQuery] = useState("");
   // Citation jump: a chat citation chip sets this and opens Knowledge —
   // adopt it as the search filter so the cited document is front and center.
