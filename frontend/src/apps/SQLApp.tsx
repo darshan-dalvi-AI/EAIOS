@@ -60,7 +60,7 @@ export default function SQLApp() {
 
   return (
     <div className="app-pane" style={{ flexDirection: "row" }}>
-      <aside className="app-sidebar" style={{ padding: "12px 8px" }}>
+      <aside className="app-sidebar m-drawer" style={{ padding: "12px 8px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 7, padding: "0 8px 10px" }}>
           <Database size={14} style={{ color: "var(--good)" }} />
           <span style={{ fontWeight: 600, fontSize: 12.5 }}>k-os · {live ? "live" : "demo"}</span>

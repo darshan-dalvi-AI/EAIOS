@@ -274,7 +274,7 @@ export default function GraphApp() {
       </div>
 
       {selected && (
-        <aside className="app-sidebar" style={{ width: 270, borderRight: "none", borderLeft: "1px solid var(--hairline)", padding: 14 }}>
+        <aside className="app-sidebar m-sheet" style={{ width: 270, borderRight: "none", borderLeft: "1px solid var(--hairline)", padding: 14 }}>
           <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
             <div>
               <h3 className="h-display" style={{ fontSize: 15, margin: 0 }}>{selected.name}</h3>

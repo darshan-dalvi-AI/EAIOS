@@ -187,7 +187,7 @@ export default function AutomationsApp() {
   return (
     <div className="app-pane" style={{ flexDirection: "row" }}>
       {/* ── left: workflow list ── */}
-      <aside className="app-sidebar" style={{ width: 208, padding: "12px 10px" }}>
+      <aside className="app-sidebar m-drawer" style={{ width: 208, padding: "12px 10px" }}>
         <button className="btn sm primary" style={{ width: "100%", justifyContent: "center", marginBottom: 10 }}
           onClick={() => { const w = newWorkflow(); setWf(w); setSelectedNode(null); setRun(null); }}>
           <Plus size={13} /> New automation
@@ -371,12 +371,16 @@ export default function AutomationsApp() {
 
       {/* ── right: node inspector ── */}
       {wf && selected && (
-        <aside className="app-sidebar" style={{ width: 240, borderRight: "none", borderLeft: "1px solid var(--hairline)", padding: 14 }}>
+        <aside className="app-sidebar m-sheet" style={{ width: 240, borderRight: "none", borderLeft: "1px solid var(--hairline)", padding: 14 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <h3 className="h-display" style={{ fontSize: 13.5, margin: 0 }}>{NODE_STYLE[selected.type].title} node</h3>
             <button className="btn sm" style={{ marginLeft: "auto" }} title="Delete node"
               onClick={() => { removeNode(selected.id); setSelectedNode(null); }}>
               <Trash2 size={12} />
+            </button>
+            <button className="btn sm" title="Close" aria-label="Close node settings"
+              onClick={() => setSelectedNode(null)}>
+              <X size={12} />
             </button>
           </div>
           <label className="faint" style={{ fontSize: 11, display: "block", margin: "12px 0 4px" }}>Label</label>

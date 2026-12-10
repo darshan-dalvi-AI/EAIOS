@@ -92,6 +92,10 @@ interface OSStore {
   knowledgeQuery: string;
   setKnowledgeQuery: (q: string) => void;
   setChatDraft: (s: string) => void;
+  /** Files picked outside Knowledge (the phone launcher's Upload / Scan) and
+   *  handed over for upload; Knowledge takes them as soon as it mounts. */
+  pendingUploads: File[];
+  setPendingUploads: (f: File[]) => void;
 
   /* realtime (live mode) */
   wsConnected: boolean;
@@ -114,6 +118,16 @@ const savedTheme = ((): Theme => {
   }
 })();
 document.documentElement.dataset.theme = savedTheme;
+
+/** The phone's status bar takes the app's colour (theme-color), so it should
+ *  follow light/dark rather than stay a black strip over a light app. */
+function paintStatusBar(theme: Theme): void {
+  try {
+    document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", theme === "light" ? "#eef1f8" : "#05070f");
+  } catch { /* no DOM (tests) */ }
+}
+paintStatusBar(savedTheme);
 
 /** True when this is the installed app rather than a browser visit.
  *
@@ -196,6 +210,7 @@ export const useOS = create<OSStore>((set, get) => ({
   theme: savedTheme,
   setTheme: (theme) => {
     document.documentElement.dataset.theme = theme;
+    paintStatusBar(theme);
     try {
       localStorage.setItem("eaios-theme", theme);
     } catch {
@@ -316,6 +331,8 @@ export const useOS = create<OSStore>((set, get) => ({
   setChatDraft: (chatDraft) => set({ chatDraft }),
   knowledgeQuery: "",
   setKnowledgeQuery: (knowledgeQuery) => set({ knowledgeQuery }),
+  pendingUploads: [],
+  setPendingUploads: (pendingUploads) => set({ pendingUploads }),
 
   wsConnected: false,
   setWsConnected: (wsConnected) => set({ wsConnected }),

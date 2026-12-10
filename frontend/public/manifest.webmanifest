@@ -1,5 +1,5 @@
 {
-  "name": "K-OS \u2014 A Knowledge Operating System for the Enterprise",
+  "name": "K-OS — A Knowledge Operating System for the Enterprise",
   "short_name": "K-OS",
   "description": "Hybrid multimodal RAG + multi-agent AI platform, presented as an operating system.",
   "start_url": "/?app=1",
@@ -32,6 +32,69 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    }
+  ],
+  "id": "/?app=1",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "shortcuts": [
+    {
+      "name": "Ask the AI",
+      "short_name": "Ask AI",
+      "description": "Open AI Chat",
+      "url": "/?app=1&open=chat",
+      "icons": [
+        {
+          "src": "/k-os-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Upload a document",
+      "short_name": "Upload",
+      "description": "Open Knowledge to add files",
+      "url": "/?app=1&open=knowledge",
+      "icons": [
+        {
+          "src": "/k-os-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "My tasks",
+      "short_name": "Tasks",
+      "description": "Open Tasks",
+      "url": "/?app=1&open=tasks",
+      "icons": [
+        {
+          "src": "/k-os-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "My notes",
+      "short_name": "Notes",
+      "description": "Open Notes",
+      "url": "/?app=1&open=notes",
+      "icons": [
+        {
+          "src": "/k-os-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

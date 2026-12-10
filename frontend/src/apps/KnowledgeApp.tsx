@@ -103,6 +103,16 @@ export default function KnowledgeApp() {
     if (cameraRef.current) cameraRef.current.value = "";
   }
 
+  // Files picked from the phone launcher (Upload / Scan) arrive here.
+  const pendingUploads = useOS((s) => s.pendingUploads);
+  useEffect(() => {
+    if (!pendingUploads.length) return;
+    const files = pendingUploads;
+    useOS.getState().setPendingUploads([]);
+    void uploadFiles(files);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingUploads]);
+
   async function removeDoc(doc: Doc) {
     try {
       await apiDeleteDocument(doc.id);

@@ -54,7 +54,7 @@ export default function StudioApp() {
   return (
     <div className="app-pane" style={{ flexDirection: "row" }}>
       {/* roster */}
-      <aside className="app-sidebar" style={{ width: 230, padding: 12, gap: 8 }}>
+      <aside className="app-sidebar m-drawer" style={{ width: 230, padding: 12, gap: 8 }}>
         <button className="btn primary sm" style={{ justifyContent: "center" }} onClick={newAgent}><Plus size={13} /> New agent</button>
         {agents.length === 0 && <p className="faint" style={{ fontSize: 11.5, margin: "8px 0" }}>No custom agents yet. Create one — it appears in Chat's Route picker.</p>}
         {agents.map((a) => (

@@ -52,7 +52,7 @@ export default function TracesApp() {
   return (
     <div className="app-pane" style={{ flexDirection: "row" }}>
       {/* ── left: trace list ── */}
-      <aside className="app-sidebar" style={{ width: 268, padding: "12px 10px" }}>
+      <aside className="app-sidebar m-drawer" style={{ width: 268, padding: "12px 10px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <Activity size={14} style={{ color: "#f0abfc" }} />
           <h3 className="h-display" style={{ fontSize: 13.5, margin: 0 }}>Traces</h3>

@@ -87,7 +87,7 @@ export default function AgentsApp() {
         </div>
       </div>
 
-      <aside className="app-sidebar" style={{ width: 285, borderRight: "none", borderLeft: "1px solid var(--hairline)", padding: "14px 14px 8px" }}>
+      <aside className="app-sidebar m-drawer m-right" style={{ width: 285, borderRight: "none", borderLeft: "1px solid var(--hairline)", padding: "14px 14px 8px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
           <span className="dot pulse" style={{ background: "var(--accent)" }} />
           <h3 className="h-display" style={{ fontSize: 13.5 }}>Live activity</h3>

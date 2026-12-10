@@ -1,72 +1,21 @@
-import {
-  lazy, Suspense, useEffect, useState,
-  type ComponentType, type LazyExoticComponent,
-} from "react";
-// Each app is a separate chunk, fetched the first time its window opens rather
-// than baked into the initial bundle. The OS shell no longer ships all 18 apps
-// up front (~860 KB of JS); it ships the desktop, and the app you open.
-const AdminApp = lazy(() => import("../apps/AdminApp"));
-const AgentsApp = lazy(() => import("../apps/AgentsApp"));
-const AnalyticsApp = lazy(() => import("../apps/AnalyticsApp"));
-const AutomationsApp = lazy(() => import("../apps/AutomationsApp"));
-const ChatApp = lazy(() => import("../apps/ChatApp"));
-const CodeApp = lazy(() => import("../apps/CodeApp"));
-const ConnectorsApp = lazy(() => import("../apps/ConnectorsApp"));
-const DashboardsApp = lazy(() => import("../apps/DashboardsApp"));
-const GraphApp = lazy(() => import("../apps/GraphApp"));
-const KnowledgeApp = lazy(() => import("../apps/KnowledgeApp"));
-const MeetingApp = lazy(() => import("../apps/MeetingApp"));
-const SearchApp = lazy(() => import("../apps/SearchApp"));
-const SettingsApp = lazy(() => import("../apps/SettingsApp"));
-const StudioApp = lazy(() => import("../apps/StudioApp"));
-const SQLApp = lazy(() => import("../apps/SQLApp"));
-const TasksApp = lazy(() => import("../apps/TasksApp"));
-const NotesApp = lazy(() => import("../apps/NotesApp"));
-const LearnApp = lazy(() => import("../apps/LearnApp"));
-const WriteApp = lazy(() => import("../apps/WriteApp"));
-const TerminalApp = lazy(() => import("../apps/TerminalApp"));
-const TracesApp = lazy(() => import("../apps/TracesApp"));
-const VideoApp = lazy(() => import("../apps/VideoApp"));
+import { Suspense, useEffect, useState } from "react";
 import { connectRealtime, disconnectRealtime } from "../lib/ws";
 import { useOS } from "../store";
-import type { AppId } from "../types";
 import CommandPalette from "./CommandPalette";
 import Dock from "./Dock";
 import IndustryWizard from "./IndustryWizard";
-import MobileTabBar from "./MobileTabBar";
+import MobileShell from "./MobileShell";
+import { APP_COMPONENTS } from "./appComponents";
+import { useIsPhone } from "../lib/phone";
 import MenuBar from "./MenuBar";
 import SetupGuide from "./SetupGuide";
 import DemoBanner from "./DemoBanner";
 import Toasts from "./Toasts";
 import UpgradeDialog from "./UpgradeDialog";
-import Tour from "./Tour";
+import Tour, { PHONE_STEPS } from "./Tour";
 import WakeWord from "./WakeWord";
 import Window from "./Window";
 
-const COMPONENTS: Record<AppId, LazyExoticComponent<ComponentType>> = {
-  chat: ChatApp,
-  knowledge: KnowledgeApp,
-  agents: AgentsApp,
-  graph: GraphApp,
-  automations: AutomationsApp,
-  traces: TracesApp,
-  search: SearchApp,
-  tasks: TasksApp,
-  notes: NotesApp,
-  learn: LearnApp,
-  write: WriteApp,
-  sql: SQLApp,
-  analytics: AnalyticsApp,
-  dashboards: DashboardsApp,
-  studio: StudioApp,
-  connectors: ConnectorsApp,
-  meeting: MeetingApp,
-  video: VideoApp,
-  code: CodeApp,
-  admin: AdminApp,
-  terminal: TerminalApp,
-  settings: SettingsApp,
-};
 
 export default function Desktop() {
   const { windows, paletteOpen, setPalette, open, reclampWindows } = useOS();
@@ -118,13 +67,51 @@ export default function Desktop() {
     };
   }, [reclampWindows]);
 
-  // First-run: open the chat app front and center
+  // First-run: open the chat app front and center — or the app an Android
+  // home-screen shortcut asked for (?open=tasks, see manifest "shortcuts").
   useEffect(() => {
-    if (useOS.getState().windows.length === 0) open("chat");
+    let wanted: string | null = null;
+    try {
+      const url = new URL(location.href);
+      wanted = url.searchParams.get("open");
+      if (wanted) {
+        url.searchParams.delete("open");
+        history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+      }
+    } catch { /* cosmetic */ }
+    if (wanted && wanted in APP_COMPONENTS) open(wanted as keyof typeof APP_COMPONENTS);
+    else if (useOS.getState().windows.length === 0) open("chat");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const allMinimized = windows.every((w) => w.minimized);
+  const phone = useIsPhone();
+
+  // Shared layers: the same dialogs, wizard, guide and tour on every device.
+  const overlays = (
+    <>
+      <Toasts />
+      {/* Raised by api.ts on any 402, so a plan limit is offered as an
+          upgrade wherever it happens rather than surfacing as an error. */}
+      <UpgradeDialog />
+      {paletteOpen && <CommandPalette />}
+      {wake && <WakeWord />}
+      {tour && <Tour steps={phone ? PHONE_STEPS : undefined}
+                     onDone={() => { localStorage.setItem("eaios-tour-done", "1"); setTour(false); }} />}
+      {!tour && <IndustryWizard />}
+      {!tour && <SetupGuide />}
+    </>
+  );
+
+  // Phones get their own shell: one app at a time, bottom navigation, sheets.
+  if (phone) {
+    return (
+      <>
+        <MobileShell />
+        {overlays}
+      </>
+    );
+  }
 
   return (
     <>
@@ -141,7 +128,7 @@ export default function Desktop() {
       )}
       <main id="main-content" style={{ position: "fixed", inset: 0, zIndex: "var(--z-window)" as unknown as number }}>
         {windows.map((win) => {
-          const Component = COMPONENTS[win.id];
+          const Component = APP_COMPONENTS[win.id];
           // Unknown app id (stale session state from an older/newer bundle):
           // skip it instead of crashing the whole desktop.
           if (!Component) return null;
@@ -155,17 +142,8 @@ export default function Desktop() {
         })}
       </main>
       <Dock />
-      <MobileTabBar />
       <DemoBanner />
-      <Toasts />
-      {/* Raised by api.ts on any 402, so a plan limit is offered as an
-          upgrade wherever it happens rather than surfacing as an error. */}
-      <UpgradeDialog />
-      {paletteOpen && <CommandPalette />}
-      {wake && <WakeWord />}
-      {tour && <Tour onDone={() => { localStorage.setItem("eaios-tour-done", "1"); setTour(false); }} />}
-      {!tour && <IndustryWizard />}
-      {!tour && <SetupGuide />}
+      {overlays}
     </>
   );
 }
