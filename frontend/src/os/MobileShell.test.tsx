@@ -154,3 +154,16 @@ describe("the back button", () => {
     expect(activeApp()).toBe("chat");
   });
 });
+
+describe("every side panel has a phone layout", () => {
+  it("marks each app's side panel as a drawer or a sheet", () => {
+    // An unmarked .app-sidebar is exactly what covered whole apps on phones.
+    const files = import.meta.glob("../apps/*.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const bare = Object.entries(files).flatMap(([file, src]) =>
+      (src.match(/className="app-sidebar[^"]*"/g) ?? [])
+        .filter((c) => !/\bm-(drawer|sheet)\b/.test(c))
+        .map((c) => `${file}: ${c}`));
+    expect(Object.keys(files).length).toBeGreaterThan(10);
+    expect(bare).toEqual([]);
+  });
+});

@@ -296,7 +296,7 @@ export default function KnowledgeApp() {
       </div>
 
       {selected && (
-        <aside className="app-sidebar" style={{ width: 285, borderRight: "none", borderLeft: "1px solid var(--hairline)", padding: 16, gap: 12 }}>
+        <aside className="app-sidebar m-sheet" style={{ width: 285, borderRight: "none", borderLeft: "1px solid var(--hairline)", padding: 16, gap: 12 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <h3 className="h-display" style={{ fontSize: 14 }}>Document details</h3>
             <span style={{ display: "flex", gap: 4 }}>

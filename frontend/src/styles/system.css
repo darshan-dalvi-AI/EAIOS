@@ -1334,6 +1334,19 @@ select.plain { background: rgba(0,0,0,.3); border: 1px solid var(--hairline); bo
 .m-app .rgrid { grid-template-columns: 1fr !important; }
 .m-app .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 
+/* Admin tables (people, audit log, workspaces): each row becomes a card, so
+   the role and action buttons are on screen instead of off to the right.
+   SQL results keep their grid and scroll sideways — that is data. */
+.m-app[data-app="admin"] .table-wrap .table { min-width: 0 !important; display: block; }
+.m-app[data-app="admin"] .table-wrap .table thead { display: none; }
+.m-app[data-app="admin"] .table-wrap .table tbody { display: block; }
+.m-app[data-app="admin"] .table-wrap .table tr { display: flex; flex-wrap: wrap; align-items: center;
+  gap: 6px 10px; padding: 12px 14px; border-bottom: 1px solid var(--hairline); }
+.m-app[data-app="admin"] .table-wrap .table tr:last-child { border-bottom: 0; }
+.m-app[data-app="admin"] .table-wrap .table td { display: block; padding: 0; border: 0; min-width: 0;
+  max-width: 100%; overflow-wrap: anywhere; background: none !important; }
+.m-app[data-app="admin"] .table-wrap .table td:first-child { flex: 1 1 100%; color: var(--text); }
+
 /* Side panels (workflow list, schema, runs, agents) → slide-in drawers. */
 .m-app .app-pane > .m-drawer { position: absolute; inset: 0 auto 0 0; width: min(86vw, 340px) !important;
   z-index: 31; overflow-y: auto; overscroll-behavior: contain;
