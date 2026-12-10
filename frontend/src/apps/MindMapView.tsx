@@ -3,6 +3,7 @@
    library — and downloadable as an .svg file. */
 import { Download, Loader2, Network, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { apiMindMap, type MindNode } from "../lib/api";
 
 const ROW = 30;
@@ -56,7 +57,9 @@ export default function MindMapView({ docId, onClose }: { docId: string; onClose
     layout = { height, root: { y: height / 2 - 4 }, branches: out };
   }
 
-  return (
+  // Portalled to <body>: app windows are transformed (draggable), which would
+  // otherwise trap this fixed overlay inside the Knowledge window.
+  return createPortal(
     <div className="up-backdrop" role="dialog" aria-modal="true" aria-label="Mind map"
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="up" style={{ maxWidth: 860, width: "94vw" }} data-testid="mindmap">
@@ -115,6 +118,7 @@ export default function MindMapView({ docId, onClose }: { docId: string; onClose
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
