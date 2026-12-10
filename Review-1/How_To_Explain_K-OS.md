@@ -1,7 +1,7 @@
 # How to explain K-OS — every feature, with a working example
 
 Each example below uses content that is **actually seeded in the demo**, so you can click it
-live and it will work. Live at eaios.onrender.com.
+live and it will work. Live at k-os.onrender.com.
 
 ---
 

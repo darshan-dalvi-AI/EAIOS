@@ -9,25 +9,54 @@ Render's free tier in a few clicks.
 
 Prereqs: repo published on GitHub (GitHub Desktop → Publish repository).
 
-1. **Get a free LLM key (2 min)** — sign up at https://console.groq.com →
-   API Keys → Create. Copy the `gsk_…` key. (Skip this and the site runs on
-   the deterministic mock LLM — still fully demoable.)
-2. **Create the service** — https://render.com → sign in with GitHub →
-   **New → Blueprint** → select your K-OS repo → Render reads `render.yaml`
-   → **Apply**. First build takes ~5–8 min (npm build + pip install).
-3. **Add the key** — service → **Environment** → `OPENAI_API_KEY` → paste the
-   Groq key → Save (triggers a quick restart).
-4. **Open it** — `https://eaios.onrender.com` (or similar). Log in with
-   `admin@eaios.dev / admin12345`. The health chip should read **Live**, and
-   Admin → Models shows `groq / llama-3.1-8b-instant`.
+1. **Database (5 min)** — create a free Supabase project; copy the
+   *session pooler* connection string. Production **refuses to start on
+   SQLite**: a container's disk is wiped on every deploy, and that once
+   deleted every account without an error.
+2. **LLM key (2 min)** — create an OpenRouter key at https://openrouter.ai/keys.
+   (Skip it and the site runs on the deterministic extractive engine — still
+   demoable, and Chat says so on every reply.)
+3. **Create the service** — https://render.com → sign in with GitHub →
+   **New → Blueprint** → select the repo → Render reads `render.yaml` →
+   **Apply**. First build takes ~5–8 min.
+4. **Paste the secrets** — service → **Environment**: `DATABASE_URL`,
+   `OPENAI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
+   `PLATFORM_OWNER_EMAILS` (your email), and for email `BREVO_API_KEY` +
+   `MAIL_FROM` (see *Turning it on* below) → **Save, rebuild, and deploy**.
+5. **Check it** — open `https://<service>.onrender.com/api/health`. It should
+   show `"database": "postgresql"`, the live `commit`, `"email": "brevo"`, the
+   AI `state`, and the last backup. The live deployment is
+   https://k-os.onrender.com.
 
-Free-tier behavior (say this in the viva, it sounds intentional — it is):
-- **Sleeps after ~15 min idle**; the next visitor waits ~1 min for cold start.
-  Wake it before a demo by opening the URL early.
-- **Ephemeral disk**: SQLite + uploads reset on every deploy/restart.
-  `SEED_ON_START=1` re-seeds the demo corpus automatically, so the site is
-  always in a clean, demoable state.
+Free-tier behaviour (say this in the viva — it is deliberate):
+- **No sleeping.** Free services idle out after ~15 min; K-OS pings its own
+  public URL every 10 min, and a GitHub Action pings it too, so it stays up.
+- **Durable data.** Accounts and documents live in PostgreSQL, uploaded files
+  and daily backups in private Supabase Storage — a redeploy loses nothing.
+- **Slow CPU.** 0.1 CPU makes logins take ~3 s (PBKDF2 at 600k rounds);
+  the $7 Starter plan removes that.
+- **No SMTP.** Free Render blocks ports 25/465/587, which is why email goes
+  over Brevo's HTTPS API.
 - WebSockets (presence, live agent feed) work on Render free.
+
+### Knowing when something breaks
+- `verify-deploy.yml` waits after every push for `/api/health` to report the
+  pushed commit, and **fails** (GitHub emails the pusher) if it never does —
+  the check that would have caught months of deploys silently crashing on boot.
+- `keepalive.yml` runs every 10 min and **fails** if the site is down or off
+  PostgreSQL (GitHub emails you), warning on a degraded model or failed backup.
+
+### Backups and restore
+Every 24 h the app writes a gzipped snapshot of every table to the private
+`backups` bucket and keeps the newest 7 (owner: Settings → *Database backups*
+→ *Back up now* / *Download latest*). To restore into a fresh, **empty**
+database:
+
+```bash
+cd backend
+DATABASE_URL=postgresql+psycopg://…new-db… python -m app.services.backup restore k-os-YYYYMMDD-HHMMSS.json.gz
+```
+It refuses to run against a database that already has users.
 
 ### Custom domain (optional)
 Service → Settings → Custom Domains → add `eaios.yourdomain.com`, create the
@@ -70,8 +99,13 @@ CI can do this for you: push to GitHub → Actions → **CI → Run workflow**
 
 - **Health shows `mock`** → `OPENAI_API_KEY` missing/typo'd, or
   `LLM_PROVIDER` isn't `auto`/`openai`.
-- **Groq 429s** → free tier is ~30 req/min; K-OS degrades to mock per-call
-  (`safe_complete`) instead of erroring, so demos never break.
+- **Health shows `"state": "degraded"`** → the model was refused; `last_error`
+  says why (credential, credits, model unavailable, rate limit). Requests
+  already fall through `OPENAI_FALLBACK_MODELS`, and Chat marks extracted
+  answers "AI model unavailable" instead of passing them off as the model's.
+- **Deploy failed** → Render → k-os → Events → the failed deploy's log. The
+  common one: `No module named …` means a driver is missing from
+  `requirements.txt`.
 - **First request after idle is slow** → free-tier cold start; open the URL
   a minute before presenting.
 
@@ -91,7 +125,7 @@ asks for consent and the sync starts automatically. One-time setup (~3 min):
 1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) →
    **Create credentials → OAuth client ID → Web application**.
 2. Under **Authorized JavaScript origins** add your URLs, e.g.
-   `https://eaios.onrender.com` and `http://localhost:5173`.
+   `https://k-os.onrender.com` and `http://localhost:5173`.
    (No redirect URI needed — the token flow uses a popup.)
 3. Enable the **Google Drive API** and **Gmail API**
    (APIs & Services → Library) and add yourself as a test user on the
@@ -221,11 +255,20 @@ on the role guard, because the token issued at signup is a real token.
 Set these in **Render → Environment**, then redeploy:
 
 ```
-RESEND_API_KEY=re_...              # resend.com, free tier is plenty
-MAIL_FROM=K-OS <noreply@yourdomain.com>
+BREVO_API_KEY=xkeysib-...          # brevo.com — no domain needed, 300/day free
+MAIL_FROM=K-OS <you@gmail.com>     # the sender you verified in Brevo
 ```
 
-or SMTP instead: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`.
+In Brevo: add the sender under **Senders**, then **SMTP & API → API keys** →
+*Generate*, with **Restricted** access and only *Transactional email* set.
+Use the API key (`xkeysib-`), not the SMTP key. Alternatives:
+`RESEND_API_KEY` (if you own a domain) or SMTP (`SMTP_HOST`, …) on a host that
+allows it — Render's free plan does not. Confirm with Settings → *Send test
+email to me* (platform owner).
+
+The same email powers **Forgot password?**: a 6-digit code, 30 minutes, six
+guesses, single use. With no provider configured, admins issue a one-time
+code instead (Admin → Users → *Reset password*, valid 24 h).
 
 **Verification switches itself on once one of those is present.** With neither
 set it stays off deliberately: codes would only be written to the server log,

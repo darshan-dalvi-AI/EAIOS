@@ -9,6 +9,8 @@
 Boot screen → login → desktop with a taskbar, draggable windows, and a Ctrl+K command palette. Nineteen "apps" (AI Chat, Knowledge, Agents, **Graph**, **Automations**, **Traces**, Search, Tasks, SQL Studio, Analytics, Dashboards, Agent Studio, Connectors, Meeting, Video, **Code**, Admin, Terminal, Settings) run as windows on top of a FastAPI + multi-agent + hybrid-RAG backend with realtime WebSocket presence. Which apps sit on the taskbar adapts to the workspace's industry; the rest stay one click away in the drawer.
 
 > Final-year B.E. Computer Engineering capstone · React + TypeScript + FastAPI + Qdrant + PostgreSQL · runs fully offline with zero API keys
+>
+> **Live:** [k-os.onrender.com](https://k-os.onrender.com) — click **Try the live demo** for a private throwaway workspace, or create your own company workspace.
 
 ---
 
@@ -22,7 +24,9 @@ Most "enterprise chatbot" projects are a chat box over an API call. K-OS is:
 - **Zero-dependency dev mode** — SQLite + in-memory vector store + a deterministic extractive "mock LLM" mean the entire platform runs with no Docker, no GPU, no keys. Swap one env var to move to Postgres + Qdrant + Ollama/GPT/Claude.
 - **Multi-tenant SaaS** — any company can self-serve: "Create your workspace" on the login screen spins up an isolated tenant with its own admin, users and data. Isolation is enforced at the ORM layer (auto-scoped reads + auto-stamped writes), so one company can never see another's documents, chats, tasks or search results — proven by a dedicated `test_tenancy.py` suite. The SQL agent, which runs raw SQL, gets its own fail-closed guard that rewrites every tenant table into an org-scoped subquery. One deploy, many companies.
 - **Guided onboarding** — a new company admin lands on a Setup Guide checklist (invite team → add knowledge → connect tools → ask the AI → install the app), reopenable from Settings.
-- **Security done properly for a student project** — PBKDF2 password hashing, stdlib HS256 JWTs, RBAC guards (admin · HR · manager · employee), SELECT-only + org-scoped SQL guardrails, append-only audit log.
+- **Security done properly for a student project** — PBKDF2 password hashing, stdlib HS256 JWTs with sign-out-everywhere, RBAC guards (admin · HR · manager · employee), SELECT-only + org-scoped SQL guardrails that also hide credential columns, append-only audit log. Deployment-wide controls (the AI model, backups) belong to the platform owner only — a workspace admin cannot reach them.
+- **Ready for real users** — forgot-password by emailed code (or an admin-issued one-time code when email is off), change password, email verification for new sign-ups, daily database backups with a restore command, and alerts that email the owner when the site goes down or a deploy fails to go live.
+- **An AI layer that heals itself** — if the configured model is refused, requests fall through a fallback chain of models; `/api/health` reports which model is actually answering, and Chat labels any reply that was extracted from documents rather than written by a model.
 - **Graph-orchestrated agents with real observability** — the orchestrator is a StateGraph (LangGraph semantics, dependency-free); every chat/workflow run records a span waterfall you can open in the Traces app (OTel/Langfuse exporters optional).
 - **A knowledge graph that builds itself** — entities + co-occurrence edges extracted at ingest, explored in a force-directed constellation (Graph app), and used to answer "how are X and Y related?" with paths + cited evidence.
 - **Visual automations** — drag-and-drop workflow canvas (trigger → agents → conditions → notify) executed by the same agent runtime, with live-streamed runs; fires automatically on document upload.
@@ -58,8 +62,19 @@ docker compose --profile local-llm up          # + Ollama for local Llama 3
 ### Path 3 — live on the internet (free)
 
 One-container build (`Dockerfile.web`) + Render blueprint (`render.yaml`):
-push to GitHub → render.com → New → Blueprint → Apply → paste a free Groq key
-for real Llama 3.1 answers. Full steps: [docs/DEPLOY.md](docs/DEPLOY.md).
+push to GitHub → render.com → New → Blueprint → Apply, then paste these in the
+service's Environment tab (never commit them):
+
+| Variable | What it does |
+|---|---|
+| `DATABASE_URL` | PostgreSQL (e.g. Supabase session pooler). **Required** — production refuses to start on SQLite, because a container's disk is wiped on every deploy. |
+| `OPENAI_API_KEY` | An OpenRouter key for real answers (Llama 3.3 70B by default, with `OPENAI_FALLBACK_MODELS` as the safety net). |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | Keeps uploaded files and the daily database backups in private Supabase Storage. |
+| `BREVO_API_KEY`, `MAIL_FROM` | Email for password reset and sign-up verification. Render's free plan blocks SMTP, so this uses Brevo's HTTPS API (free, no domain needed). |
+| `PLATFORM_OWNER_EMAILS` | Your email — unlocks the owner-only controls. |
+
+Full steps: [docs/DEPLOY.md](docs/DEPLOY.md). Check a deployment at `/api/health`: it reports the live
+commit, database, email provider, AI model state and last backup — names only, never secrets.
 
 **Sign up your company** — on the login screen, click **"Create your workspace →"**, enter a company name, your name, a work email and password. You become the admin of a brand-new, empty, isolated workspace — then use the Setup Guide to invite your team.
 
@@ -105,11 +120,13 @@ backend/app/
   agents/      base · registry · graph (StateGraph runtime) · orchestrator · checkpointer
                · 9 agent implementations
   services/    kgraph · workflows (DAG executor) · vcs (content-addressed commits) · industries
-               · connectors · charts · analyze · reports · audit
+               · connectors · charts · analyze · reports · audit · password_reset · emailer
+               · backup (daily snapshot + restore CLI) · keepalive
   llm/         provider abstraction (mock/ollama/openai/anthropic)
   seed.py      demo users + documents through the real pipeline
-backend/tests/ 385 tests — auth · RBAC · JWT · tenancy isolation · chunking · SQL guardrails
+backend/tests/ 524 tests — auth · RBAC · JWT · tenancy isolation · chunking · SQL guardrails
                · graph engine · KG · workflows · WS · concurrent editing · code-runner sandbox
+               · password recovery · backups (restore round-trip) · model fallback · search at scale
 frontend/src/
   os/          BootScreen · LoginScreen · Desktop · MenuBar · Dock (industry-aware) · Window
                · CommandPalette · LandingPage
@@ -119,6 +136,7 @@ frontend/src/
   lib/         api client (live/demo fallback) · ws realtime client · runCode (sandbox client)
                · mock data layer
 docs/          architecture · API reference · roadmap · demo script · deploy · viva kit
+.github/       ci.yml (tests + images) · verify-deploy.yml (did the push go live?) · keepalive.yml (uptime alert)
 ```
 
 ## Feature checklist (spec coverage)
@@ -189,18 +207,25 @@ docs/          architecture · API reference · roadmap · demo script · deploy
 | **Browser code execution** — Python + JavaScript in an opaque-origin sandboxed frame; CPython on WASM, timeout-killed, zero server-side execution | ✅ implemented (`routes/runner.py`, `lib/runCode.ts`) |
 | **Industry-adaptive workspaces** — the taskbar and starter content change with the workspace's field | ✅ implemented (`services/industries.py`, `os/Dock.tsx`) |
 | **Row-Level Security backstop** — Postgres RLS under a NOLOGIN role, beneath the ORM filter and SQL guard | ✅ implemented (`core/database.py`) |
+| **Password recovery** — "Forgot password?" emails a 6-digit code (30 min, single use, rate-limited, never reveals whether an account exists); admins/HR can issue a 24-hour code instead; Settings → Change password; every reset signs out all sessions | ✅ implemented (`services/password_reset.py`, `os/ForgotPassword.tsx`) |
+| **Transactional email** — Brevo or Resend over HTTPS (works on hosts that block SMTP), SMTP elsewhere; owner "Send test email" button | ✅ implemented (`services/emailer.py`) |
+| **Daily database backups** — gzipped snapshot of every table to a private bucket, newest 7 kept, download from Settings, `python -m app.services.backup restore <file>` into an empty database | ✅ implemented (`services/backup.py`) — restore verified on PostgreSQL |
+| **Self-healing AI layer** — model fallback chain, honest status in `/api/health`, "AI model unavailable" label in Chat | ✅ implemented (`llm/provider.py`) |
+| **Search at scale** — workspaces past 5,000 chunks narrowed in the database by rarest terms; vector search scoped to the caller's workspace and rebuilt after redeploys | ✅ implemented (`rag/retrieval.py`, `rag/vectorstore.py`) |
+| **Production alerts** — GitHub emails the owner if the site is down or a deploy never goes live; health reports the live commit | ✅ implemented (`.github/workflows/`) |
 | MIT licensed | ✅ LICENSE |
 | LoRA fine-tuning | 🔜 stretch (see docs/ROADMAP.md) |
 
 ## Testing
 
 ```bash
-cd backend && pytest -q                       # 385 tests
+cd backend && pytest -q                       # 524 tests
 cd backend && pytest -q -n 4 --dist loadfile  # ~4x faster (pytest-xdist)
 ```
 
 Covers the auth flow, RBAC enforcement, JWT tamper resistance, chunking behaviour, SQL injection
-guardrails, cross-tenant isolation, five people editing one file concurrently, and the code
+guardrails, cross-tenant isolation, password recovery and its abuse cases, backup-and-restore round
+trips, the model fallback chain, five people editing one file concurrently, and the code
 sandbox's security headers — the last of these asserts that the sandbox is granted **no** `'self'`
 in any CSP directive, because that single word is what stands between a colleague's code and your
 session.

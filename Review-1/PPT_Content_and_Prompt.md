@@ -10,6 +10,8 @@ All figures are **verified against the live system on 1 Aug 2026** and supersede
 numbers in the Review-1 .docx files (which say 354 tests, 18 apps, 21 tables, 80 endpoints).
 Update those documents to match, or the deck and the report will contradict each other.
 
+> **Dec 2026:** the figures below are the August snapshot. Current numbers — 519 passing tests (524 total), 19 apps, 28 tables, 115 endpoints, 9 agents — are in `6_Review_1_Presentation.pptx` (updated) and the README.
+
 ---
 
 # PART A — THE PROMPT (paste this first)
@@ -55,7 +57,7 @@ Orchestration and Database-Enforced Tenant Isolation
 - Guide: [Guide Name] · Coordinator: Mrs. Sharayu Patil · HOD: Mrs. C. M. Pandit
 - Department of Computer Engineering, Vishwaniketan iMEET
 - Affiliated to University of Mumbai · Approved by AICTE
-- Live at: eaios.onrender.com
+- Live at: k-os.onrender.com
 
 ---
 
