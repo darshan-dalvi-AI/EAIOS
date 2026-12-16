@@ -35,7 +35,17 @@ STOP = {
     "Page", "Table", "Figure", "Chapter", "Part", "Step", "Item", "Total", "Date", "Name", "From",
     "Subject", "Dear", "Regards", "Thanks", "Hello", "Also", "However", "Therefore", "During", "Within",
     "PDF", "DOCX", "PPTX", "XLSX", "CSV", "FAQ", "USD", "INR", "EUR",
+    # Words K-OS writes itself when it describes an extracted table, and the
+    # yes/no/status values every spreadsheet repeats. Without these the graph
+    # of a company with a few CSVs was dominated by SELECT, FROM, Yes and Paid.
+    "SELECT", "FROM", "WHERE", "LIMIT", "TABLE", "TEXT", "SQL", "INTEGER", "REAL", "STRUCTURED",
+    "The SQL Agent", "SQL Agent", "Yes", "No", "Paid", "Unpaid", "Open", "Closed", "Overdue", "Pending",
+    "None", "OK", "N/A", "True", "False",
 }
+# The hint K-OS adds under every extracted table ("[STRUCTURED TABLE dt_x …]
+# … SELECT * FROM dt_x LIMIT 10 … columns: …") describes the database, not the
+# company; it is removed before looking for names in a chunk.
+RX_TABLE_HINT = re.compile(r"\[STRUCTURED TABLE [^\]]*\]|The SQL Agent can query it directly[^\n]*|columns: [^\n]*")
 ORG_HINTS = re.compile(r"\b(Inc|Corp|Corporation|Ltd|LLC|LLP|Team|Department|Dept|Committee|Division|Group|Technologies|Systems|Solutions|University|Institute)\b")
 PERSON_HINTS = re.compile(r"\b(Mr|Mrs|Ms|Dr|Prof)\.? [A-Z]")
 MONTHS = re.compile(r"\b(January|February|March|April|May|June|July|August|September|October|November|December)\b")
@@ -80,6 +90,7 @@ def _classify(name: str, text: str) -> str:
 
 def extract_entities(text: str, max_entities: int = 12) -> list[tuple[str, str]]:
     """→ [(name, type)] most frequent first, capped per chunk."""
+    text = RX_TABLE_HINT.sub(" ", text)
     counts: Counter[str] = Counter()
     for match in RX_EMAIL.findall(text):
         counts[match.lower()] += 2
@@ -91,7 +102,7 @@ def extract_entities(text: str, max_entities: int = 12) -> list[tuple[str, str]]
         counts[match.strip()] += 1
     for match in RX_PROPER.findall(text):
         name = re.sub(r"\s+", " ", match).strip(" -&")
-        if name in STOP or len(name) < 3:
+        if name in STOP or len(name) < 3 or all(w in STOP for w in name.split()):
             continue
         if " " not in name and not name.isupper():
             # Single title-case words are usually just sentence-start capitalization.

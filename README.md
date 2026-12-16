@@ -124,7 +124,7 @@ backend/app/
                · backup (daily snapshot + restore CLI) · keepalive
   llm/         provider abstraction (mock/ollama/openai/anthropic)
   seed.py      demo users + documents through the real pipeline
-backend/tests/ 569 tests — auth · RBAC · JWT · tenancy isolation · realtime privacy · chunking · SQL guardrails
+backend/tests/ 578 tests — auth · RBAC · JWT · tenancy isolation · realtime privacy · chunking · SQL guardrails
                · graph engine · KG · workflows · WS · concurrent editing · code-runner sandbox
                · password recovery · backups (restore round-trip) · model fallback · search at scale
 frontend/src/
@@ -221,13 +221,16 @@ docs/          architecture · API reference · roadmap · demo script · deploy
 | **News feeds** — follow RSS/Atom feeds; new articles become knowledge-base documents every 6 h (entity bombs refused) | ✅ implemented (`services/feeds.py`) |
 | **Write app** — reading grade, hard sentences, passive voice, adverbs, wordy phrases highlighted in place; one-click clearer rewrite | ✅ implemented (`services/writing.py`) |
 | **Document mind maps** — a document's sections and key terms as an SVG mind map, downloadable | ✅ implemented (`services/mindmap.py`, `apps/MindMapView.tsx`) |
+| **OCR for photos and scans** — "Scan a page" on a phone; upright, downscaled, never fails an upload | ✅ implemented (`rag/parsers.py`, tesseract in `Dockerfile.web`) |
+| **Word tables indexed** — table rows read in place under their heading; style-less Word files no longer fail | ✅ implemented (`rag/parsers.py`) |
+| **Demo company pack** — Kestrel Forge Components (fictional): 21 documents in PDF/Word/Excel/PowerPoint/CSV/text/photo that exercise every app | ✅ `Kestrel-Forge-Demo-Company/` |
 | MIT licensed | ✅ LICENSE |
 | LoRA fine-tuning | 🔜 stretch (see docs/ROADMAP.md) |
 
 ## Testing
 
 ```bash
-cd backend && pytest -q                       # 569 tests
+cd backend && pytest -q                       # 578 tests
 cd backend && pytest -q -n 4 --dist loadfile  # ~4x faster (pytest-xdist)
 ```
 

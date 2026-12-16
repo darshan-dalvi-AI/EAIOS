@@ -29,11 +29,22 @@ _SCHEMA = (
     '"summary": "<3-4 sentences>"} — 4 to 8 highlights.'
 )
 
-RX_MONEY = re.compile(r"(?:\$|₹|€|£)\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s?(?:USD|INR|EUR)\b")
+# Money: a currency sign or code, or an amount written the Indian way with
+# paise (8,03,344.00) — invoices often put the ₹ only in the column header.
+RX_MONEY = re.compile(r"(?:\$|₹|€|£|\bRs\.?|\bINR)\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*(?:\.\d+)?\s?(?:USD|INR|EUR)\b"
+                      r"|\b\d{1,2}(?:,\d{2})*,\d{3}\.\d{2}\b|\b\d{1,3}(?:,\d{3})+\.\d{2}\b")
 RX_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
-RX_DATE = re.compile(r"\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2},? \d{4})\b")
+_MON = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
+# 12/11/2026 · November 12, 2026 · 12 November 2026 · 2026-11-12
+RX_DATE = re.compile(rf"\b(?:\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}|{_MON} \d{{1,2}},? \d{{4}}|\d{{1,2}} {_MON},? \d{{4}}|\d{{4}}-\d{{2}}-\d{{2}})\b")
 RX_RISK = re.compile(r"\b(termination|liability|indemnif|penalt|breach|arbitration|non-compete|confidential)\w*\b", re.I)
-RX_SKILL = re.compile(r"\b(python|java(script)?|typescript|react|sql|docker|kubernetes|aws|fastapi|ml|ai|langchain)\b", re.I)
+# Skills across professions, not only software: a quality engineer's or an
+# accountant's resume used to come back "no skills found".
+RX_SKILL = re.compile(
+    r"\b(python|java(script)?|typescript|react|sql|docker|kubernetes|aws|azure|fastapi|ml|ai|langchain"
+    r"|excel|power ?bi|tableau|minitab|sap|tally|autocad|solidworks|catia|matlab"
+    r"|six sigma|lean|kaizen|8d|ppap|apqp|p?fmea|spc|msa|gauge r&r|cmm|gd&t|iatf 16949|iso 9001"
+    r"|project management|agile|scrum|gst|ifrs|auditing|recruitment|payroll|negotiation)\b", re.I)
 
 
 def _doc_text(db: Session, doc: Document, limit: int = 14) -> str:

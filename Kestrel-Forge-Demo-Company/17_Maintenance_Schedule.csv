@@ -1,0 +1,10 @@
+machine_id,machine,line,last_service,next_service_due,downtime_hours_fy27,status,notes
+P-01,1600T forging press,Line 1 - Hot forging,2026-10-15,2027-01-15,18.0,OK,
+P-02,2500T forging press,Line 1 - Hot forging,2026-11-06,2026-12-05,48.0,Due soon,Calibrate all die thermocouples against handheld pyrometer
+IH-01,Induction billet heater,Line 1 - Hot forging,2026-09-20,2026-12-20,6.0,Due soon,Coil inspection
+M-201,VMC machining centre,Line 2 - CNC machining,2026-11-02,2027-02-02,9.0,OK,
+M-203,HMC machining centre,Line 2 - CNC machining,2026-09-12,2026-12-12,16.0,Due soon,Spindle bearing check after vibration alarm
+M-204,VMC machining centre,Line 2 - CNC machining,2026-10-01,2027-01-01,7.0,OK,Clamps replaced (NCR-2026-028)
+W-301,Robotic weld cell,Line 3 - Welding & assembly,2026-08-30,2026-11-30,21.0,Overdue,Gas flow sensor and wire feeder service
+W-302,Robotic weld cell,Line 3 - Welding & assembly,2026-10-28,2027-01-28,5.0,OK,
+CMM-01,Coordinate measuring machine,Quality lab,2026-07-15,2027-01-15,2.0,OK,Annual calibration certificate on file

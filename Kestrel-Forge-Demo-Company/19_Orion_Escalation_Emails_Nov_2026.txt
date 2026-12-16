@@ -1,0 +1,77 @@
+Email thread: Orion Motors escalation, November 2026
+Kestrel Forge Components Pvt. Ltd. (fictional company created to demonstrate K-OS)
+
+----------------------------------------------------------------------
+From: Ritu Malhotra <ritu.malhotra@orionmotors.example>, VP Procurement, Orion Motors Ltd.
+To: Kavya Menon <kavya.menon@kestrelforge.example>
+Cc: Vikram Patil, Meera Iyer
+Date: 4 November 2026, 09:12
+Subject: Quality escape on SK-410 batch B-2611 and late deliveries in October
+
+Kavya,
+
+Two problems need your immediate attention.
+
+1. Quality escape. Our incoming inspection on 3 November found 18 SK-410 steering knuckles from batch B-2611 (delivered against PO-ORN-1051) with cracks at the knuckle arm radius. Under clause 8.2 of our Supply Agreement KFC-ORN-SA-2025 we need all suspect stock contained within 24 hours, including sorting at our Aurangabad plant at your cost. Under clause 8.3 we expect your 8D report within 7 calendar days, so by 10 November.
+
+2. Late deliveries. Three October POs arrived late: PO-ORN-1042 (4 days), PO-ORN-1047 (2 days) and PO-ORN-1051 (6 days). We will apply the late-delivery penalty under clause 7.2. Please confirm the amount and raise a credit note.
+
+On-time delivery in October was well below the 98% in clause 3.3. I would like a call with your management this week.
+
+Regards,
+Ritu Malhotra
+
+----------------------------------------------------------------------
+From: Kavya Menon <kavya.menon@kestrelforge.example>, Key Account Manager - Orion
+To: Ritu Malhotra
+Cc: Vikram Patil, Meera Iyer, Ananya Rao
+Date: 4 November 2026, 18:40
+Subject: RE: Quality escape on SK-410 batch B-2611 and late deliveries in October
+
+Dear Ritu,
+
+Thank you, and I am sorry for both problems.
+
+Containment: our team of six reached your Aurangabad plant at 15:00 today and is sorting all 2,400 SK-410 parts in your stock from batches B-2609 to B-2612. No further cracked parts have been found so far. All SK-410 stock at our plant is on hold.
+
+8D: Meera Iyer, our Head of Quality, will send the 8D report by 10 November.
+
+Penalty: we will confirm the clause 7.2 amount after checking delivery records, and Vikram will join the call on Thursday.
+
+Best regards,
+Kavya Menon
+
+----------------------------------------------------------------------
+From: Meera Iyer <meera.iyer@kestrelforge.example>, Head of Quality
+To: Ritu Malhotra
+Cc: Kavya Menon, Vikram Patil, Priya Nair
+Date: 9 November 2026, 17:05
+Subject: 8D report - SK-410 cracks, batch B-2611 (NCR-2026-031)
+
+Dear Ritu,
+
+Please find our 8D summary below; the full report is attached.
+
+- Problem: cracks at the knuckle arm radius, 18 parts in batch B-2611 (3,158 PPM of the SK-410 parts delivered in October).
+- Root cause: die temperature on press P-02 drifted below the lower limit because thermocouple TC-P02-3 was faulty. The press display showed a normal reading, so the operator continued the run after the alarm was reset.
+- Containment: 2,400 parts sorted at Orion, 3,100 parts at Kestrel; no further cracks found.
+- Corrective actions: thermocouple replaced on 6 November; all P-02 thermocouples to be calibrated against a handheld pyrometer; die preheat verification to be added to SOP-FRG-009 by 25 November.
+- Verification: we will report 3 consecutive crack-free lots, as clause 8.4 requires.
+
+Regards,
+Meera Iyer
+
+----------------------------------------------------------------------
+From: Ritu Malhotra
+To: Kavya Menon, Meera Iyer
+Cc: Vikram Patil
+Date: 12 November 2026, 11:30
+Subject: RE: 8D report - SK-410 cracks, batch B-2611 (NCR-2026-031)
+
+Meera, Kavya,
+
+The 8D is accepted. The corrective action stays open until you show 3 consecutive crack-free lots.
+
+On the penalty: please issue the credit note for October by 30 November, as clause 6.2 requires. Our calculation agrees with clause 7.2 - 0.5% of each late PO's value per day late.
+
+Ritu

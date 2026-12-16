@@ -1,0 +1,9 @@
+ncr_no,raised_date,line,part_no,batch,defect,qty_affected,root_cause,corrective_action,status,verification,owner
+NCR-2026-019,2026-05-14,Line 2 - CNC machining,BD-260,B-2605,Dimension - bore oversize,42,Worn boring insert,Tool life reduced to 600 parts; insert change logged,Closed,Verified 2026-06-02 (3 clean lots),Deepa Joshi
+NCR-2026-022,2026-06-20,Line 3 - Welding & assembly,WB-12,B-2606,Weld spatter on mounting face,65,Wrong anti-spatter nozzle,Nozzle standardised; WI-W3-04 updated,Closed,Verified 2026-07-11,Farhan Qureshi
+NCR-2026-025,2026-08-02,Line 1 - Hot forging,GB-75,B-2608,Surface lap / fold,30,Billet shear burr,Shear blade gap reset; burr check added,Closed,Verified 2026-08-29,Imran Shaikh
+NCR-2026-028,2026-09-17,Line 2 - CNC machining,BD-260,B-2609,Dimension - runout over 0.05 mm,26,Fixture clamp wear,Clamps replaced on M-204,Open,Pending - awaiting 3 clean lots,Deepa Joshi
+NCR-2026-029,2026-10-02,Incoming,EN19 billets,H-76990,Mill test certificate missing,0,Supplier paperwork,Deccan Steel reminded; MTC received 2026-10-04,Closed,Verified 2026-10-04,Sneha Bhosale
+NCR-2026-031,2026-11-03,Line 1 - Hot forging,SK-410,B-2611,"Crack at knuckle arm radius (customer complaint, Orion)",18,Die temperature drift on P-02: faulty thermocouple TC-P02-3,Thermocouple replaced 2026-11-06; die preheat verification to be added to SOP-FRG-009,Open,Pending - needs 3 consecutive crack-free lots,Meera Iyer
+NCR-2026-032,2026-11-11,Line 2 - CNC machining,SK-410,B-2611M,Burr on steering arm hole,55,Deburr station skipped on night shift,Shift checklist updated,Closed,Verified 2026-11-24,Deepa Joshi
+NCR-2026-033,2026-11-20,Line 3 - Welding & assembly,WB-12,B-2611W,Weld porosity,96,Low shielding gas flow on W-301,Gas flow alarm to be fitted; operator retraining in progress,Open,Not started,Farhan Qureshi

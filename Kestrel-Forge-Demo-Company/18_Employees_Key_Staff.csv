@@ -1,0 +1,29 @@
+emp_id,name,department,role,line,shift,joining_date,reports_to,email
+KF001,Vikram Patil,Management,Managing Director,-,General,2009-06-01,-,vikram.patil@kestrelforge.example
+KF002,Ananya Rao,Operations,Plant Head,-,General,2014-03-10,Vikram Patil,ananya.rao@kestrelforge.example
+KF003,Meera Iyer,Quality,Head of Quality,-,General,2015-08-17,Ananya Rao,meera.iyer@kestrelforge.example
+KF004,Priya Nair,Engineering,Process Engineering Manager,-,General,2017-01-09,Ananya Rao,priya.nair@kestrelforge.example
+KF005,Arjun Kulkarni,Maintenance,Maintenance Manager,-,General,2013-11-04,Ananya Rao,arjun.kulkarni@kestrelforge.example
+KF006,Rahul Deshmukh,Human Resources,HR Manager,-,General,2016-05-23,Vikram Patil,rahul.deshmukh@kestrelforge.example
+KF007,Sanjay Gupta,Finance,Finance Controller,-,General,2012-02-01,Vikram Patil,sanjay.gupta@kestrelforge.example
+KF008,Kavya Menon,Sales,Key Account Manager - Orion,-,General,2019-07-15,Vikram Patil,kavya.menon@kestrelforge.example
+KF009,Sneha Bhosale,Purchase,Purchase Manager,-,General,2018-04-02,Sanjay Gupta,sneha.bhosale@kestrelforge.example
+KF010,Aditya Verma,Logistics,Logistics Coordinator,-,General,2021-09-13,Ananya Rao,aditya.verma@kestrelforge.example
+KF011,Imran Shaikh,Production,Line Supervisor,Line 1 - Hot forging,A,2011-10-03,Ananya Rao,imran.shaikh@kestrelforge.example
+KF012,Deepa Joshi,Production,Line Supervisor,Line 2 - CNC machining,A,2016-12-05,Ananya Rao,deepa.joshi@kestrelforge.example
+KF013,Farhan Qureshi,Production,Line Supervisor,Line 3 - Welding & assembly,B,2018-02-19,Ananya Rao,farhan.qureshi@kestrelforge.example
+KF014,Rohit Pawar,Quality,Quality Engineer,-,General,2020-06-08,Meera Iyer,rohit.pawar@kestrelforge.example
+KF015,Swati Kale,Quality,Quality Inspector,-,A,2022-01-17,Rohit Pawar,swati.kale@kestrelforge.example
+KF016,Nikhil Jadhav,Quality,Quality Inspector,-,B,2023-03-06,Rohit Pawar,nikhil.jadhav@kestrelforge.example
+KF017,Ganesh More,Production,Press Operator,Line 1 - Hot forging,A,2015-04-20,Imran Shaikh,ganesh.more@kestrelforge.example
+KF018,Sunil Gaikwad,Production,Press Operator,Line 1 - Hot forging,C,2019-08-26,Imran Shaikh,sunil.gaikwad@kestrelforge.example
+KF019,Pooja Shinde,Production,CNC Operator,Line 2 - CNC machining,A,2021-02-01,Deepa Joshi,pooja.shinde@kestrelforge.example
+KF020,Akash Thorat,Production,CNC Operator,Line 2 - CNC machining,C,2022-07-11,Deepa Joshi,akash.thorat@kestrelforge.example
+KF021,Mohammed Ansari,Production,Welder (certified),Line 3 - Welding & assembly,B,2017-09-18,Farhan Qureshi,mohammed.ansari@kestrelforge.example
+KF022,Ravi Chavan,Production,Robot Cell Operator,Line 3 - Welding & assembly,B,2024-01-08,Farhan Qureshi,ravi.chavan@kestrelforge.example
+KF023,Tejas Sawant,Maintenance,Maintenance Technician,-,A,2018-06-25,Arjun Kulkarni,tejas.sawant@kestrelforge.example
+KF024,Lata Pawar,Maintenance,Electrical Technician,-,C,2020-10-12,Arjun Kulkarni,lata.pawar@kestrelforge.example
+KF025,Harsh Agarwal,Finance,Accounts Executive,-,General,2023-08-01,Sanjay Gupta,harsh.agarwal@kestrelforge.example
+KF026,Neelam Desai,Human Resources,HR Executive,-,General,2022-04-18,Rahul Deshmukh,neelam.desai@kestrelforge.example
+KF027,Omkar Patil,Engineering,Process Engineer,-,General,2021-11-22,Priya Nair,omkar.patil@kestrelforge.example
+KF028,Shreya Kulkarni,Sales,Sales Executive,-,General,2024-06-03,Kavya Menon,shreya.kulkarni@kestrelforge.example

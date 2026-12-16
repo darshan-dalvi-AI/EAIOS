@@ -34,25 +34,67 @@ def _parse_pdf(path: str) -> list[Block]:
     ]
 
 
-def _parse_docx(path: str) -> list[Block]:
-    import docx
+def _docx_style_name(para) -> str:
+    """A paragraph's style name, or "" when Word can't resolve one.
 
+    Files from Google Docs, LibreOffice and document generators often leave a
+    paragraph pointing at no style, or at a style the file never defines.
+    python-docx then returns None, and reading `.name` on it used to crash the
+    parser and fail the whole upload.
+    """
+    try:
+        style = para.style
+    except Exception:  # noqa: BLE001 — a broken style reference is not fatal
+        return ""
+    return (getattr(style, "name", "") or "") if style is not None else ""
+
+
+def _parse_docx(path: str) -> list[Block]:
+    """Paragraphs AND tables, in the order they appear.
+
+    Policies keep their key facts in tables (leave days, shift times, rates).
+    Reading paragraphs only dropped every table, so "how many days of earned
+    leave do we get?" could not be answered from a handbook that plainly says.
+    Each table row becomes one line, cells joined by " | ", under the heading
+    it sits beneath.
+    """
+    import docx
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
+
+    document = docx.Document(path)
     blocks: list[Block] = []
     section = ""
     buffer: list[str] = []
-    for para in docx.Document(path).paragraphs:
-        text = para.text.strip()
-        if not text:
-            continue
-        if para.style.name.startswith("Heading"):
-            if buffer:
-                blocks.append({"section": section, "page": 0, "text": "\n".join(buffer)})
-                buffer = []
-            section = text
-        else:
-            buffer.append(text)
-    if buffer:
-        blocks.append({"section": section, "page": 0, "text": "\n".join(buffer)})
+
+    def flush() -> None:
+        if buffer:
+            blocks.append({"section": section, "page": 0, "text": "\n".join(buffer)})
+            buffer.clear()
+
+    for child in document.element.body.iterchildren():
+        tag = child.tag.rsplit("}", 1)[-1]
+        if tag == "p":
+            para = Paragraph(child, document)
+            text = para.text.strip()
+            if not text:
+                continue
+            style = _docx_style_name(para)
+            if style.startswith("Heading") or style == "Title":
+                flush()
+                section = text
+            else:
+                buffer.append(text)
+        elif tag == "tbl":
+            for row in Table(child, document).rows:
+                cells: list[str] = []
+                for cell in row.cells:
+                    value = " ".join(cell.text.split())
+                    if value and (not cells or cells[-1] != value):   # merged cells repeat
+                        cells.append(value)
+                if cells:
+                    buffer.append(" | ".join(cells))
+    flush()
     return blocks
 
 
@@ -120,18 +162,43 @@ def _parse_txt(path: str) -> list[Block]:
     return blocks
 
 
+def _ocr_image(path: str) -> str:
+    """Read the text in a photo or scan. Empty string when OCR is unavailable.
+
+    Built for phone photos ("Scan a page" in the phone app): they arrive
+    rotated by EXIF rather than by pixels, at 12+ megapixels, in colour. Each
+    of those makes OCR slower or wrong on a small server, so the image is
+    turned upright, reduced to about 2,200 px on its long side (plenty for
+    printed text) and converted to greyscale first. Any failure — no
+    tesseract binary, an unreadable file, a timeout — leaves the upload
+    indexed without OCR text rather than failing the whole document.
+    """
+    try:
+        import pytesseract
+        from PIL import Image, ImageOps
+    except ImportError:
+        return ""
+    try:
+        with Image.open(path) as raw:
+            img = ImageOps.exif_transpose(raw)
+            img = img.convert("L")
+            longest = max(img.size)
+            if longest > 2200:
+                scale = 2200 / longest
+                img = img.resize((max(1, int(img.width * scale)), max(1, int(img.height * scale))))
+            return pytesseract.image_to_string(img, timeout=90).strip()
+    except Exception:  # noqa: BLE001 — OCR is best-effort; the upload must still succeed
+        import logging
+        logging.getLogger(__name__).warning("OCR failed for %s", os.path.basename(path), exc_info=True)
+        return ""
+
+
 def _parse_image(path: str) -> list[Block]:
     """Vision pipeline: OCR (pytesseract) + VLM caption (local Ollama vision model), whichever is available."""
     blocks: list[Block] = []
-    try:
-        import pytesseract
-        from PIL import Image
-
-        text = pytesseract.image_to_string(Image.open(path)).strip()
-        if text:
-            blocks.append({"section": "OCR", "page": 0, "text": text})
-    except ImportError:
-        pass
+    text = _ocr_image(path)
+    if text:
+        blocks.append({"section": "OCR", "page": 0, "text": text})
 
     from app.llm.provider import caption_image
 

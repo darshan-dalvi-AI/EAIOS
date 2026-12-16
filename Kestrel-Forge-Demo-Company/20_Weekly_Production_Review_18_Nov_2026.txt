@@ -1,0 +1,42 @@
+Weekly production review - transcript
+Kestrel Forge Components, Chakan plant · 18 November 2026, 09:30 - 10:15 · conference room 2
+(fictional company created to demonstrate K-OS)
+
+Attendees: Ananya Rao (Plant Head, chair), Meera Iyer (Quality), Priya Nair (Process Engineering), Arjun Kulkarni (Maintenance), Kavya Menon (Sales - Orion), Rahul Deshmukh (HR), Sanjay Gupta (Finance), Farhan Qureshi (Line 3)
+
+Ananya: Good morning. Orion first, then maintenance, then hiring. Kavya, where are we with Orion?
+
+Kavya: Ritu accepted our 8D on the 12th. Two things are still open. The credit note for the October late deliveries has to go out by 30 November. And the B-2611 corrective action stays open until we show three crack-free lots.
+
+Sanjay: Finance checked the penalty against clause 7.2. Three late POs: 1042 four days late, 1047 two days, 1051 six days. Half a percent per day of each PO value gives 77,150 rupees. The cap is 5% of the month's PO value, about 7.9 lakh, so the cap does not apply. I'll raise the credit note for 77,150.
+
+Ananya: Fine. Meera, the crack-free lots?
+
+Meera: Lots B-2614 and B-2615 were clean. We need one more. NCR-2026-031 stays open until then. Priya still has to update the forging SOP.
+
+Priya: SOP-FRG-009 revision 5 adds a die temperature check against the handheld pyrometer at the start of every shift. I'll release it by 25 November and train all three shifts.
+
+Arjun: On maintenance - P-02's thermocouple calibration is due on 5 December. The bigger worry is W-301. Its service was due on 30 November and the gas flow sensor is part of it. That is probably why we have weld porosity on WB-12 - NCR-2026-033.
+
+Farhan: Yes. Porosity rejects went up from the 18th. I've started retraining on gas flow checks, but we need the alarm fitted.
+
+Ananya: Arjun, please service W-301 and fit the gas flow alarm this week, before Vayu volumes go up in January.
+
+Rahul: On hiring - we interviewed Neha Joshi for the second quality engineer post. Six years in forging and machining quality, strong on 8D and SPC. Meera liked her.
+
+Meera: I'd like to make an offer. She has fixed die-temperature cracks before.
+
+Ananya: Agreed. Rahul, send the offer this week.
+
+Ananya: Let me read back the actions.
+
+Action items:
+1. Sanjay Gupta to issue the credit note of Rs 77,150 to Orion Motors by 30 November 2026.
+2. Priya Nair to release SOP-FRG-009 revision 5 and train all shifts by 25 November 2026.
+3. Meera Iyer to report the third crack-free lot to Orion and close NCR-2026-031 by 5 December 2026.
+4. Arjun Kulkarni to service robot cell W-301 and fit the gas flow alarm by 22 November 2026.
+5. Arjun Kulkarni to calibrate the P-02 thermocouples by 5 December 2026.
+6. Rahul Deshmukh to send the offer letter to Neha Joshi by 21 November 2026.
+7. Kavya Menon to send Orion a weekly delivery status report every Friday from 20 November 2026.
+
+Ananya: Thank you all. Same time next week.

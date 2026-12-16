@@ -1,0 +1,71 @@
+inspection_date,line,part_no,defect_type,qty_inspected,qty_rejected,inspector
+2026-11-02,Line 1 - Hot forging,SK-410,Crack,250,2,Rohit Pawar
+2026-11-02,Line 1 - Hot forging,GB-75,Surface lap,250,2,Rohit Pawar
+2026-11-02,Line 2 - CNC machining,SK-410,Dimension,250,3,Rohit Pawar
+2026-11-02,Line 2 - CNC machining,BD-260,Burr,300,0,Swati Kale
+2026-11-02,Line 3 - Welding & assembly,WB-12,Weld spatter,300,1,Swati Kale
+2026-11-04,Line 1 - Hot forging,SK-410,Crack,300,4,Nikhil Jadhav
+2026-11-04,Line 1 - Hot forging,GB-75,Dimension,300,1,Swati Kale
+2026-11-04,Line 2 - CNC machining,SK-410,Dimension,200,3,Swati Kale
+2026-11-04,Line 2 - CNC machining,BD-260,Dimension,200,3,Nikhil Jadhav
+2026-11-04,Line 3 - Welding & assembly,WB-12,Dimension,250,3,Rohit Pawar
+2026-11-06,Line 1 - Hot forging,SK-410,Crack,200,4,Swati Kale
+2026-11-06,Line 1 - Hot forging,GB-75,Dimension,300,0,Swati Kale
+2026-11-06,Line 2 - CNC machining,SK-410,Burr,200,0,Swati Kale
+2026-11-06,Line 2 - CNC machining,BD-260,Dimension,300,3,Swati Kale
+2026-11-06,Line 3 - Welding & assembly,WB-12,Dimension,250,0,Nikhil Jadhav
+2026-11-08,Line 1 - Hot forging,SK-410,Burr,300,2,Rohit Pawar
+2026-11-08,Line 1 - Hot forging,GB-75,Dimension,200,0,Swati Kale
+2026-11-08,Line 2 - CNC machining,SK-410,Burr,200,0,Rohit Pawar
+2026-11-08,Line 2 - CNC machining,BD-260,Burr,300,3,Rohit Pawar
+2026-11-08,Line 3 - Welding & assembly,WB-12,Weld spatter,200,2,Swati Kale
+2026-11-10,Line 1 - Hot forging,SK-410,Dimension,250,2,Nikhil Jadhav
+2026-11-10,Line 1 - Hot forging,GB-75,Dimension,200,0,Swati Kale
+2026-11-10,Line 2 - CNC machining,SK-410,Dimension,300,0,Swati Kale
+2026-11-10,Line 2 - CNC machining,BD-260,Surface rust,300,1,Rohit Pawar
+2026-11-10,Line 3 - Welding & assembly,WB-12,Weld porosity,200,0,Swati Kale
+2026-11-12,Line 1 - Hot forging,SK-410,Burr,300,3,Nikhil Jadhav
+2026-11-12,Line 1 - Hot forging,GB-75,Surface lap,300,1,Rohit Pawar
+2026-11-12,Line 2 - CNC machining,SK-410,Burr,300,0,Swati Kale
+2026-11-12,Line 2 - CNC machining,BD-260,Dimension,250,1,Rohit Pawar
+2026-11-12,Line 3 - Welding & assembly,WB-12,Weld spatter,200,2,Rohit Pawar
+2026-11-14,Line 1 - Hot forging,SK-410,Dimension,250,3,Swati Kale
+2026-11-14,Line 1 - Hot forging,GB-75,Dimension,250,0,Nikhil Jadhav
+2026-11-14,Line 2 - CNC machining,SK-410,Dimension,300,0,Rohit Pawar
+2026-11-14,Line 2 - CNC machining,BD-260,Burr,250,2,Swati Kale
+2026-11-14,Line 3 - Welding & assembly,WB-12,Dimension,200,0,Nikhil Jadhav
+2026-11-16,Line 1 - Hot forging,SK-410,Burr,250,0,Swati Kale
+2026-11-16,Line 1 - Hot forging,GB-75,Surface lap,200,1,Rohit Pawar
+2026-11-16,Line 2 - CNC machining,SK-410,Burr,300,0,Rohit Pawar
+2026-11-16,Line 2 - CNC machining,BD-260,Surface rust,200,1,Swati Kale
+2026-11-16,Line 3 - Welding & assembly,WB-12,Weld porosity,300,0,Swati Kale
+2026-11-18,Line 1 - Hot forging,SK-410,Crack,300,0,Rohit Pawar
+2026-11-18,Line 1 - Hot forging,GB-75,Dimension,250,2,Swati Kale
+2026-11-18,Line 2 - CNC machining,SK-410,Burr,200,1,Nikhil Jadhav
+2026-11-18,Line 2 - CNC machining,BD-260,Dimension,250,1,Swati Kale
+2026-11-18,Line 3 - Welding & assembly,WB-12,Weld porosity,200,9,Nikhil Jadhav
+2026-11-20,Line 1 - Hot forging,SK-410,Dimension,300,3,Swati Kale
+2026-11-20,Line 1 - Hot forging,GB-75,Dimension,300,2,Nikhil Jadhav
+2026-11-20,Line 2 - CNC machining,SK-410,Crack,300,3,Rohit Pawar
+2026-11-20,Line 2 - CNC machining,BD-260,Dimension,300,0,Rohit Pawar
+2026-11-20,Line 3 - Welding & assembly,WB-12,Dimension,250,2,Rohit Pawar
+2026-11-22,Line 1 - Hot forging,SK-410,Crack,250,0,Swati Kale
+2026-11-22,Line 1 - Hot forging,GB-75,Dimension,300,1,Rohit Pawar
+2026-11-22,Line 2 - CNC machining,SK-410,Dimension,200,2,Nikhil Jadhav
+2026-11-22,Line 2 - CNC machining,BD-260,Burr,200,0,Rohit Pawar
+2026-11-22,Line 3 - Welding & assembly,WB-12,Weld spatter,250,1,Nikhil Jadhav
+2026-11-24,Line 1 - Hot forging,SK-410,Crack,250,0,Swati Kale
+2026-11-24,Line 1 - Hot forging,GB-75,Dimension,200,1,Nikhil Jadhav
+2026-11-24,Line 2 - CNC machining,SK-410,Dimension,300,1,Nikhil Jadhav
+2026-11-24,Line 2 - CNC machining,BD-260,Dimension,250,3,Rohit Pawar
+2026-11-24,Line 3 - Welding & assembly,WB-12,Dimension,300,1,Nikhil Jadhav
+2026-11-26,Line 1 - Hot forging,SK-410,Burr,200,2,Swati Kale
+2026-11-26,Line 1 - Hot forging,GB-75,Surface lap,250,1,Swati Kale
+2026-11-26,Line 2 - CNC machining,SK-410,Burr,250,1,Nikhil Jadhav
+2026-11-26,Line 2 - CNC machining,BD-260,Burr,300,0,Nikhil Jadhav
+2026-11-26,Line 3 - Welding & assembly,WB-12,Dimension,250,3,Rohit Pawar
+2026-11-28,Line 1 - Hot forging,SK-410,Dimension,300,0,Swati Kale
+2026-11-28,Line 1 - Hot forging,GB-75,Surface lap,200,0,Swati Kale
+2026-11-28,Line 2 - CNC machining,SK-410,Dimension,250,3,Rohit Pawar
+2026-11-28,Line 2 - CNC machining,BD-260,Burr,300,1,Swati Kale
+2026-11-28,Line 3 - Welding & assembly,WB-12,Weld porosity,250,12,Nikhil Jadhav
