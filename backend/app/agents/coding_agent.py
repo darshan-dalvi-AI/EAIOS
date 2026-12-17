@@ -4,7 +4,7 @@ Grounded in the knowledge base when relevant (e.g. the engineering handbook
 or product manuals contain commands/config), otherwise pure LLM reasoning.
 The mock LLM returns a deterministic, viva-safe response."""
 from app.agents.base import AgentResult, BaseAgent
-from app.llm.provider import NO_MODEL_PREFIX, safe_complete
+from app.llm.provider import NO_MODEL_PREFIX, PROVIDER_DOWN_PREFIX, safe_complete
 from app.rag.retrieval import hybrid_search
 
 SYSTEM = (
@@ -41,7 +41,7 @@ class CodingAgent(BaseAgent):
         # when the answer was the mock engine's "I cannot compose that" notice.
         # A platform whose whole claim is honest, visible uncertainty cannot
         # report 78% on a non-answer.
-        if answer.startswith(NO_MODEL_PREFIX):
+        if answer.startswith((NO_MODEL_PREFIX, PROVIDER_DOWN_PREFIX)):
             confidence = 15
         elif retrieved:
             avg = sum(r.score for r in retrieved) / len(retrieved)

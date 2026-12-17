@@ -21,6 +21,26 @@ TOKEN = re.compile(r"[a-z0-9]+")
 # caller can recognise a non-answer and score its confidence accordingly,
 # rather than each agent hard-coding a guess at how confident it feels.
 NO_MODEL_PREFIX = "This instance is running the built-in mock engine"
+# Opening words when a model IS configured but the provider refused the call.
+# The mock notice ("add a cloud API key in Settings") was shown here too, which
+# sent an admin looking for a missing key when the real problem was a revoked
+# one.
+PROVIDER_DOWN_PREFIX = "The AI model is not answering right now"
+
+_OUTAGE_REASON = {
+    "credential_rejected": "the AI provider rejected this server's API key. An admin needs to create a new key "
+                           "with the provider and replace OPENAI_API_KEY in the server's environment",
+    "out_of_credits": "the AI provider account has run out of credits. An admin needs to top it up",
+    "model_unavailable": "the configured model is not available. An admin can pick another in Settings > AI Model",
+    "rate_limited": "the AI provider is limiting requests. Try again in a minute",
+}
+
+
+def outage_notice(kind: str) -> str:
+    reason = _OUTAGE_REASON.get(kind, "the AI provider returned an error. Try again shortly")
+    return (f"{PROVIDER_DOWN_PREFIX}: {reason}.\n\n"
+            "Search, documents, tables and dashboards keep working, and questions about your "
+            "documents are answered from the matching passages.")
 
 
 class MockLLM:
@@ -449,7 +469,8 @@ def safe_complete(system: str, prompt: str) -> str:
         log.warning("LLM call failed (%s: %s) — falling back to mock", kind, exc)
         record_call(False, None, kind)
         _mark_degraded()
-        return MockLLM().complete(system, prompt)
+        fallback = MockLLM().complete(system, prompt)
+        return outage_notice(kind) if fallback.startswith(NO_MODEL_PREFIX) else fallback
     record_call(True, getattr(llm, "last_model", None) or getattr(llm, "model", None))
     return text
 
