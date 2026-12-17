@@ -159,12 +159,22 @@ def _allowance_text(plan: Plan, limit: str) -> str:
 
 
 # ── usage ────────────────────────────────────────────────────────────────
+def _industry_agent_slugs() -> list[str]:
+    from app.services.industries import INDUSTRIES  # local: industries imports models at load
+    return sorted({a["slug"] for prof in INDUSTRIES.values() for a in prof["agents"]})
+
+
 def usage(db: Session) -> dict[str, int]:
     """Current consumption for the caller's workspace. The session is already
     org-scoped, so these counts cannot leak across tenants."""
     return {
         "documents": db.scalar(select(func.count()).select_from(Document)) or 0,
-        "custom_agents": db.scalar(select(func.count()).select_from(CustomAgent)) or 0,
+        # Agents the setup wizard installs for the chosen field are part of the
+        # product, not the customer's own builds: counting them used up the
+        # whole Free allowance before anyone opened Agent Studio.
+        "custom_agents": db.scalar(
+            select(func.count()).select_from(CustomAgent).where(CustomAgent.slug.notin_(_industry_agent_slugs()))
+        ) or 0,
         # Only active accounts hold a seat: deactivating someone has to give
         # the seat back, or it is not a useful thing to do to a full workspace.
         "seats": db.scalar(
