@@ -1,0 +1,65 @@
+TRANSCRIPT - Post-incident review, INC-2611-024 (Aarogya patient portal outage)
+Date: Wednesday, 18 November 2026, 15:00-15:50 IST. Location: Pune office, room "Kaveri" + video.
+Attendees: Rohan Iyer (chair), Aditya Rao, Farah Khan, Harish Kumar, Priyanka Sethi,
+Karan Malhotra, Nisha Kapoor, Vivek Nair. Notes: auto-transcribed, lightly edited.
+(Cobaltline Technologies is a fictional company created to demonstrate K-OS.)
+
+Rohan: Okay, let's start. This is a blameless review. Aditya, walk us through it.
+
+Aditya: The primary disk failed at 02:10 on Saturday. Patroni promoted the standby within about
+fifteen minutes, which is fine. The problem was the apps couldn't connect. The certificate on
+db-standby-02 expired on the 9th of November. Nobody noticed because it wasn't on auto-renew.
+
+Harish: And the expiry alert went to Sunil's mailbox. He left in August. We never moved the
+alert to the team distribution list.
+
+Rohan: So two gaps. One, monitoring. Two, the runbook. Aditya, does RB-DB-07 say anything about
+certificates?
+
+Aditya: No. Rev 3 checks replication lag, backup age and the PgBouncer config. Nothing about TLS.
+If step one had been "check the replica certificate", I'd have found it in five minutes.
+
+Priyanka: Under ISP-01 section 4.5, an expired production certificate is a Sev-2 security event.
+I need to log it formally even though no data was exposed. I'll do that by tomorrow, 19th.
+
+Rohan: Good. Actions then. Aditya, update RB-DB-07 to rev 4 with a certificate check before
+promotion and after promotion. Can you have it reviewed by the 25th?
+
+Aditya: Yes, 25 November.
+
+Rohan: Harish, every certificate in the inventory either on auto-renew or alerting to the team
+list, not a person. By the 30th.
+
+Harish: 30 November, fine. I already see three more expiring in December: the Nilgiri UAT API
+certificate on the 12th, our own VPN on the 20th, and Nilgiri SSO on the 28th.
+
+Nisha: The Nilgiri ones are Kunal's. I'll ask him to renew both before the 10th of December.
+
+Rohan: Farah, I want a failover drill on staging with the new runbook. Before the 5th of December.
+
+Farah: Okay, 5 December.
+
+Karan: On the client side, Dr. Krishnan expects the RCA by Friday the 20th, and she's asked
+about other certificates. Can I share Harish's list?
+
+Rohan: Share it after Harish confirms the renewals. I'll send the RCA myself by the 20th.
+
+Vivek: For the record, the credit is 20% of the November fee, Rs 2,40,000. It goes on the
+December invoice as a separate line. Karan, I'll copy you on the invoice.
+
+Karan: Thanks. And the late first update - our procedure says 30 minutes, we took 55.
+
+Rohan: Right. Farah, add a comms lead role to the on-call rota so the person fixing the problem
+isn't also writing updates. Include it in the drill.
+
+Farah: Will do.
+
+Nisha: One unrelated item before we close. Divya told me Nilgiri signed change request CR-NCB-007
+for the UPI integration on the 6th. Vivek, the SOW says we bill 50% when the bank approves.
+Has that invoice gone out?
+
+Vivek: Not yet. Gauri will raise it this week, by the 20th at the latest.
+
+Rohan: Okay. Thanks everyone. Next review in two weeks.
+
+[End of transcript]

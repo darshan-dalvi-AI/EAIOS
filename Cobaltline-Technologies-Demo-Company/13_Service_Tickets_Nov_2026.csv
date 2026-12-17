@@ -1,0 +1,54 @@
+ticket_id,client,priority,category,opened_at,response_minutes,response_target_minutes,resolution_minutes,resolution_target_minutes,sla_met,assignee
+INC-2611-001,Bazaarline Retail,P3,Access request,2026-11-01 08:35,58,120,981,1440,Yes,Farah Khan
+INC-2611-002,Aarogya Health Network,P2,Application,2026-11-01 19:35,27,30,190,480,Yes,Siddharth Pillai
+INC-2611-003,Bazaarline Retail,P4,Application,2026-11-02 10:05,419,480,2646,4320,Yes,Kunal Bhatia
+INC-2611-004,Aarogya Health Network,P4,Network,2026-11-02 14:20,384,480,3076,4320,Yes,Meghna Joshi
+INC-2611-005,Nilgiri Cooperative Bank,P3,Access request,2026-11-02 18:50,84,120,651,1440,Yes,Siddharth Pillai
+INC-2611-006,Aarogya Health Network,P4,Network,2026-11-03 11:50,215,480,1634,4320,Yes,Aditya Rao
+INC-2611-007,Bazaarline Retail,P3,Application,2026-11-03 13:20,48,120,329,1440,Yes,Kunal Bhatia
+INC-2611-008,Bazaarline Retail,P4,Performance,2026-11-04 10:50,444,480,2559,4320,Yes,Harish Kumar
+INC-2611-009,Aarogya Health Network,P4,Backup,2026-11-04 12:05,203,480,1299,4320,Yes,Meghna Joshi
+INC-2611-010,Nilgiri Cooperative Bank,P4,Build pipeline,2026-11-04 19:05,448,480,3477,4320,Yes,Harish Kumar
+INC-2611-011,Nilgiri Cooperative Bank,P4,Access request,2026-11-05 19:50,268,480,3941,4320,Yes,Kunal Bhatia
+INC-2611-012,Nilgiri Cooperative Bank,P3,Application,2026-11-07 13:50,72,120,1066,1440,Yes,Aditya Rao
+INC-2611-013,Bazaarline Retail,P2,Performance,2026-11-07 18:35,13,30,106,480,Yes,Harish Kumar
+INC-2611-014,Aarogya Health Network,P4,Application,2026-11-08 18:20,225,480,4744,4320,No,Harish Kumar
+INC-2611-015,Bazaarline Retail,P3,Performance,2026-11-09 09:50,39,120,487,1440,Yes,Harish Kumar
+INC-2611-016,Nilgiri Cooperative Bank,P3,Build pipeline,2026-11-09 11:50,74,120,299,1440,Yes,Farah Khan
+INC-2611-017,Nilgiri Cooperative Bank,P3,Build pipeline,2026-11-10 17:05,37,120,465,1440,Yes,Siddharth Pillai
+INC-2611-018,Bazaarline Retail,P4,Performance,2026-11-11 11:05,292,480,4404,4320,No,Siddharth Pillai
+INC-2611-019,Aarogya Health Network,P4,Network,2026-11-11 13:05,218,480,2090,4320,Yes,Aditya Rao
+INC-2611-020,Nilgiri Cooperative Bank,P4,Access request,2026-11-12 10:05,388,480,4414,4320,No,Aditya Rao
+INC-2611-021,Bazaarline Retail,P4,Application,2026-11-12 20:50,228,480,2785,4320,Yes,Harish Kumar
+INC-2611-022,Nilgiri Cooperative Bank,P4,Access request,2026-11-13 08:20,183,480,2959,4320,Yes,Harish Kumar
+INC-2611-023,Bazaarline Retail,P4,Performance,2026-11-13 14:35,375,480,1412,4320,Yes,Aditya Rao
+INC-2611-024,Aarogya Health Network,P1,Database,2026-11-14 02:10,9,15,220,240,Yes,Aditya Rao
+INC-2611-025,Bazaarline Retail,P3,Access request,2026-11-14 10:50,83,120,530,1440,Yes,Aditya Rao
+INC-2611-026,Aarogya Health Network,P2,Application,2026-11-14 19:35,14,30,509,480,No,Siddharth Pillai
+INC-2611-027,Aarogya Health Network,P4,Access request,2026-11-15 16:05,484,480,3988,4320,No,Kunal Bhatia
+INC-2611-028,Nilgiri Cooperative Bank,P3,Environment,2026-11-15 18:05,67,120,754,1440,Yes,Harish Kumar
+INC-2611-029,Bazaarline Retail,P4,Access request,2026-11-15 18:35,403,480,3187,4320,Yes,Kunal Bhatia
+INC-2611-030,Aarogya Health Network,P4,Application,2026-11-16 08:35,262,480,987,4320,Yes,Meghna Joshi
+INC-2611-031,Nilgiri Cooperative Bank,P3,Application,2026-11-16 13:50,87,120,1347,1440,Yes,Harish Kumar
+INC-2611-032,Aarogya Health Network,P3,Backup,2026-11-18 08:35,53,120,1296,1440,Yes,Farah Khan
+INC-2611-033,Nilgiri Cooperative Bank,P3,Application,2026-11-19 18:35,64,120,455,1440,Yes,Aditya Rao
+INC-2611-034,Nilgiri Cooperative Bank,P4,Application,2026-11-20 08:05,390,480,4724,4320,No,Siddharth Pillai
+INC-2611-035,Aarogya Health Network,P3,Database,2026-11-20 16:50,50,120,877,1440,Yes,Kunal Bhatia
+INC-2611-036,Bazaarline Retail,P2,Application,2026-11-20 19:20,17,30,131,480,Yes,Kunal Bhatia
+INC-2611-037,Aarogya Health Network,P4,Network,2026-11-21 12:20,428,480,3977,4320,Yes,Aditya Rao
+INC-2611-038,Bazaarline Retail,P2,Application,2026-11-21 16:05,9,30,298,480,Yes,Harish Kumar
+INC-2611-039,Bazaarline Retail,P4,Application,2026-11-22 11:35,440,480,3811,4320,Yes,Meghna Joshi
+INC-2611-040,Bazaarline Retail,P2,Access request,2026-11-23 16:05,22,30,483,480,No,Farah Khan
+INC-2611-041,Aarogya Health Network,P2,Access request,2026-11-24 13:05,19,30,484,480,No,Aditya Rao
+INC-2611-042,Aarogya Health Network,P4,Backup,2026-11-25 19:05,395,480,3651,4320,Yes,Meghna Joshi
+INC-2611-043,Nilgiri Cooperative Bank,P2,Environment,2026-11-25 19:35,29,30,395,480,Yes,Kunal Bhatia
+INC-2611-044,Bazaarline Retail,P2,Application,2026-11-26 16:50,24,30,343,480,Yes,Meghna Joshi
+INC-2611-045,Aarogya Health Network,P4,Access request,2026-11-27 11:35,341,480,3538,4320,Yes,Harish Kumar
+INC-2611-046,Nilgiri Cooperative Bank,P4,Access request,2026-11-27 19:20,304,480,4369,4320,No,Meghna Joshi
+INC-2611-047,Bazaarline Retail,P4,Application,2026-11-28 08:50,480,480,3221,4320,Yes,Kunal Bhatia
+INC-2611-048,Aarogya Health Network,P3,Backup,2026-11-28 16:05,100,120,1567,1440,No,Siddharth Pillai
+INC-2611-049,Nilgiri Cooperative Bank,P2,Build pipeline,2026-11-29 08:05,10,30,500,480,No,Farah Khan
+INC-2611-050,Aarogya Health Network,P4,Backup,2026-11-29 16:20,493,480,2642,4320,No,Kunal Bhatia
+INC-2611-051,Bazaarline Retail,P3,Performance,2026-11-29 19:50,79,120,705,1440,Yes,Kunal Bhatia
+INC-2611-052,Bazaarline Retail,P4,Application,2026-11-30 09:20,478,480,1974,4320,Yes,Aditya Rao
+INC-2611-053,Aarogya Health Network,P2,Backup,2026-11-30 17:20,13,30,161,480,Yes,Farah Khan

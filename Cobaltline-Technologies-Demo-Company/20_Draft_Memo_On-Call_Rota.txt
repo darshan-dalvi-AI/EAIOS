@@ -1,0 +1,29 @@
+DRAFT - please improve before sending (paste this into the K-OS Write app)
+
+To: All Cloud & SRE and App Development staff
+From: Rohan Iyer, Head of Cloud & Managed Services
+Subject: changes to on call
+
+Hi all, so as most of you will probably already know by now there was a fairly major incident
+on the Aarogya account on the night of Friday into Saturday the 14th of November where the patient
+portal was down for quite a long time which was not good at all and the client was obviously not
+very happy about it and we have had a number of conversations internally about what we could and
+should be doing differently going forward in order to make sure that this kind of thing does not
+happen again or at least if it does happen that we deal with it better and faster than we did.
+
+One of the things that came out was that the person who was fixing the problem was also the
+person who was supposed to be writing the status updates to the client and that is basically not
+really possible to do both at the same time so the updates were late. So from now on we are going
+to have two people on call each week, one engineer and one comms lead, and the comms lead will be
+responsible for sending updates every 30 minutes for P1s. The comms lead rota will be made up of
+delivery managers and senior engineers and Farah will send out the new rota soon hopefully.
+
+Also please remember that the on-call allowance is still Rs 1,500 per weeknight and Rs 3,000 for
+a weekend or holiday day, this has not changed, and if you get called after 10 pm for a P1 you are
+entitled to take half a day off the next day which a lot of people do not seem to know about.
+
+Also we would really like everyone to please check the certificates and things like that in their
+own areas because Harish is doing a big clean up of the inventory but he cannot know everything.
+
+Thanks a lot and let me know if you have any questions or concerns about any of this.
+Rohan

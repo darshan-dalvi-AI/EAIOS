@@ -8,7 +8,7 @@
   SELECT, FROM, LIMIT, Yes and Paid — words from K-OS's own table summaries
   and from status columns, not names from the company's documents.
 """
-from app.services.analyze import RX_DATE, RX_MONEY, RX_SKILL
+from app.services.analyze import RX_DATE, RX_MONEY, RX_RISK, RX_SKILL
 from app.services.kgraph import extract_entities
 
 
@@ -36,3 +36,14 @@ def test_table_boilerplate_and_status_words_are_not_entities():
     assert "Orion Motors Ltd" in names and "Deccan Steel Traders" in names
     assert not names & {"SELECT", "FROM", "LIMIT", "TABLE", "TEXT", "SQL", "The SQL Agent", "Yes", "Paid", "Open"}
     assert not any(set(n.split()) <= {"Yes", "Paid", "Open", "No"} for n in names)
+
+
+def test_it_skills_and_services_contract_risks_are_recognised():
+    """An SRE resume found only 'aws, azure, docker, kubernetes, python, sql';
+    a fixed-price SOW with liquidated damages showed 'no risk language'."""
+    resume = "Kubernetes, Helm, Terraform, Ansible; CI/CD with Jenkins. PostgreSQL (Patroni), Prometheus, Grafana, Linux, ITIL v4."
+    found = {m.group(0).lower() for m in RX_SKILL.finditer(resume)}
+    assert {"terraform", "ansible", "ci/cd", "jenkins", "postgresql", "prometheus", "grafana", "linux", "itil"} <= found
+    sow = "Cobaltline will pay liquidated damages of 0.5% per week. Service credits apply. Exclusions: UPI."
+    risks = {m.group(0).lower() for m in RX_RISK.finditer(sow)}
+    assert {"liquidated damages", "service credits", "exclusions"} <= risks

@@ -1,0 +1,5 @@
+project_code,project,client,contract_type,contract_value_inr,start_date,end_date,status_rag,delivery_owner,note
+P-101,Aarogya Managed Cloud,Aarogya Health Network,Managed services (Gold SLA),14400000,2025-04-01,2028-03-31,Amber,Rohan Iyer,"Monthly fee Rs 12,00,000; November SLA breach after INC-2611-014"
+P-102,Core Banking Modernisation,Nilgiri Cooperative Bank,Fixed price,18000000,2026-05-04,2027-03-31,Amber,Divya Raman,"82% of cost budget used, about 60% of the work done; CR-NCB-007 approved"
+P-103,Storefront Rebuild,Bazaarline Retail,Time and material,9600000,2026-07-01,2027-01-31,Green,Meghna Joshi,On plan; one invoice overdue
+P-104,SOC Tooling,Cobaltline (internal),Internal,0,2026-09-01,2026-12-31,Green,Priyanka Sethi,Certificate-expiry alerting to be added

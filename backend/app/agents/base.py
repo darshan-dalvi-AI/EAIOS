@@ -30,6 +30,13 @@ class BaseAgent:
     def __init__(self, db: Session, user: User) -> None:
         self.db = db
         self.user = user
+        # Defence in depth: an agent only ever works for its user's workspace.
+        # A session created without a workspace (a worker thread, a scheduler
+        # job) would otherwise read every company's rows, because the tenant
+        # filter only applies when session.info["org_id"] is set.
+        org_id = getattr(user, "org_id", None)
+        if org_id and not db.info.get("org_id"):
+            db.info["org_id"] = org_id
 
     def run(self, task: str) -> AgentResult:
         start = time.perf_counter()

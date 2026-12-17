@@ -124,7 +124,7 @@ backend/app/
                · backup (daily snapshot + restore CLI) · keepalive
   llm/         provider abstraction (mock/ollama/openai/anthropic)
   seed.py      demo users + documents through the real pipeline
-backend/tests/ 578 tests — auth · RBAC · JWT · tenancy isolation · realtime privacy · chunking · SQL guardrails
+backend/tests/ 586 tests — auth · RBAC · JWT · tenancy isolation · realtime privacy · chunking · SQL guardrails
                · graph engine · KG · workflows · WS · concurrent editing · code-runner sandbox
                · password recovery · backups (restore round-trip) · model fallback · search at scale
 frontend/src/
@@ -224,13 +224,14 @@ docs/          architecture · API reference · roadmap · demo script · deploy
 | **OCR for photos and scans** — "Scan a page" on a phone; upright, downscaled, never fails an upload | ✅ implemented (`rag/parsers.py`, tesseract in `Dockerfile.web`) |
 | **Word tables indexed** — table rows read in place under their heading; style-less Word files no longer fail | ✅ implemented (`rag/parsers.py`) |
 | **Demo company pack** — Kestrel Forge Components (fictional): 21 documents in PDF/Word/Excel/PowerPoint/CSV/text/photo that exercise every app | ✅ `Kestrel-Forge-Demo-Company/` |
+| **IT services demo pack** — Cobaltline Technologies (fictional): 20 documents + 2 scripts around a P1 outage, an SLA credit, a fixed-price SOW and a signed change request | ✅ `Cobaltline-Technologies-Demo-Company/` |
 | MIT licensed | ✅ LICENSE |
 | LoRA fine-tuning | 🔜 stretch (see docs/ROADMAP.md) |
 
 ## Testing
 
 ```bash
-cd backend && pytest -q                       # 578 tests
+cd backend && pytest -q                       # 586 tests
 cd backend && pytest -q -n 4 --dist loadfile  # ~4x faster (pytest-xdist)
 ```
 

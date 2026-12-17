@@ -1,0 +1,137 @@
+week_start,emp_id,name,team,project_code,client,billable_hours,non_billable_hours
+2026-10-05,CL009,Aditya Rao,Cloud & SRE,P-101,Aarogya Health Network,32,8
+2026-10-05,CL010,Meghna Joshi,App Development,P-103,Bazaarline Retail,32,8
+2026-10-05,CL011,Farah Khan,Cloud & SRE,P-101,Aarogya Health Network,38,2
+2026-10-05,CL012,Siddharth Pillai,Cloud & SRE,P-101,Aarogya Health Network,32,8
+2026-10-05,CL013,Tanvi Deshpande,Cloud & SRE,BENCH,-,0,32
+2026-10-05,CL014,Kunal Bhatia,App Development,P-102,Nilgiri Cooperative Bank,38,2
+2026-10-05,CL015,Ritika Bose,App Development,P-102,Nilgiri Cooperative Bank,36,4
+2026-10-05,CL016,Omkar Kulkarni,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-10-05,CL017,Ishaan Gupta,App Development,P-102,Nilgiri Cooperative Bank,32,8
+2026-10-05,CL018,Lavanya Menon,Data Engineering,P-102,Nilgiri Cooperative Bank,40,0
+2026-10-05,CL019,Yash Agarwal,App Development,P-103,Bazaarline Retail,34,6
+2026-10-05,CL020,Neha Saxena,App Development,P-103,Bazaarline Retail,32,8
+2026-10-05,CL021,Pranav Shetty,QA,P-102,Nilgiri Cooperative Bank,38,2
+2026-10-05,CL022,Aisha Siddiqui,QA,P-103,Bazaarline Retail,34,6
+2026-10-05,CL023,Rahul Jain,Data Engineering,BENCH,-,0,40
+2026-10-05,CL024,Sneha Pawar,App Development,BENCH,-,0,32
+2026-10-05,CL025,Harish Kumar,Security,P-101,Aarogya Health Network,32,8
+2026-10-12,CL009,Aditya Rao,Cloud & SRE,P-101,Aarogya Health Network,32,8
+2026-10-12,CL010,Meghna Joshi,App Development,P-103,Bazaarline Retail,36,4
+2026-10-12,CL011,Farah Khan,Cloud & SRE,P-101,Aarogya Health Network,32,8
+2026-10-12,CL012,Siddharth Pillai,Cloud & SRE,P-101,Aarogya Health Network,34,6
+2026-10-12,CL013,Tanvi Deshpande,Cloud & SRE,BENCH,-,0,40
+2026-10-12,CL014,Kunal Bhatia,App Development,P-102,Nilgiri Cooperative Bank,38,2
+2026-10-12,CL015,Ritika Bose,App Development,P-102,Nilgiri Cooperative Bank,36,4
+2026-10-12,CL016,Omkar Kulkarni,App Development,P-102,Nilgiri Cooperative Bank,34,6
+2026-10-12,CL017,Ishaan Gupta,App Development,P-102,Nilgiri Cooperative Bank,38,2
+2026-10-12,CL018,Lavanya Menon,Data Engineering,P-102,Nilgiri Cooperative Bank,40,0
+2026-10-12,CL019,Yash Agarwal,App Development,P-103,Bazaarline Retail,40,0
+2026-10-12,CL020,Neha Saxena,App Development,P-103,Bazaarline Retail,38,2
+2026-10-12,CL021,Pranav Shetty,QA,P-102,Nilgiri Cooperative Bank,32,8
+2026-10-12,CL022,Aisha Siddiqui,QA,P-103,Bazaarline Retail,34,6
+2026-10-12,CL023,Rahul Jain,Data Engineering,BENCH,-,0,40
+2026-10-12,CL024,Sneha Pawar,App Development,BENCH,-,0,40
+2026-10-12,CL025,Harish Kumar,Security,P-101,Aarogya Health Network,32,8
+2026-10-19,CL009,Aditya Rao,Cloud & SRE,P-101,Aarogya Health Network,40,0
+2026-10-19,CL010,Meghna Joshi,App Development,P-103,Bazaarline Retail,36,4
+2026-10-19,CL011,Farah Khan,Cloud & SRE,P-101,Aarogya Health Network,38,2
+2026-10-19,CL012,Siddharth Pillai,Cloud & SRE,P-101,Aarogya Health Network,36,4
+2026-10-19,CL013,Tanvi Deshpande,Cloud & SRE,BENCH,-,0,40
+2026-10-19,CL014,Kunal Bhatia,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-10-19,CL015,Ritika Bose,App Development,P-102,Nilgiri Cooperative Bank,32,8
+2026-10-19,CL016,Omkar Kulkarni,App Development,P-102,Nilgiri Cooperative Bank,32,8
+2026-10-19,CL017,Ishaan Gupta,App Development,P-102,Nilgiri Cooperative Bank,38,2
+2026-10-19,CL018,Lavanya Menon,Data Engineering,P-102,Nilgiri Cooperative Bank,32,8
+2026-10-19,CL019,Yash Agarwal,App Development,P-103,Bazaarline Retail,32,8
+2026-10-19,CL020,Neha Saxena,App Development,P-103,Bazaarline Retail,40,0
+2026-10-19,CL021,Pranav Shetty,QA,P-102,Nilgiri Cooperative Bank,40,0
+2026-10-19,CL022,Aisha Siddiqui,QA,P-103,Bazaarline Retail,38,2
+2026-10-19,CL023,Rahul Jain,Data Engineering,BENCH,-,0,40
+2026-10-19,CL024,Sneha Pawar,App Development,BENCH,-,0,36
+2026-10-19,CL025,Harish Kumar,Security,P-101,Aarogya Health Network,32,8
+2026-10-26,CL009,Aditya Rao,Cloud & SRE,P-101,Aarogya Health Network,40,0
+2026-10-26,CL010,Meghna Joshi,App Development,P-103,Bazaarline Retail,32,8
+2026-10-26,CL011,Farah Khan,Cloud & SRE,P-101,Aarogya Health Network,38,2
+2026-10-26,CL012,Siddharth Pillai,Cloud & SRE,P-101,Aarogya Health Network,38,2
+2026-10-26,CL013,Tanvi Deshpande,Cloud & SRE,BENCH,-,0,32
+2026-10-26,CL014,Kunal Bhatia,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-10-26,CL015,Ritika Bose,App Development,P-102,Nilgiri Cooperative Bank,32,8
+2026-10-26,CL016,Omkar Kulkarni,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-10-26,CL017,Ishaan Gupta,App Development,P-102,Nilgiri Cooperative Bank,36,4
+2026-10-26,CL018,Lavanya Menon,Data Engineering,P-102,Nilgiri Cooperative Bank,38,2
+2026-10-26,CL019,Yash Agarwal,App Development,P-103,Bazaarline Retail,40,0
+2026-10-26,CL020,Neha Saxena,App Development,P-103,Bazaarline Retail,38,2
+2026-10-26,CL021,Pranav Shetty,QA,P-102,Nilgiri Cooperative Bank,38,2
+2026-10-26,CL022,Aisha Siddiqui,QA,P-103,Bazaarline Retail,34,6
+2026-10-26,CL023,Rahul Jain,Data Engineering,BENCH,-,0,32
+2026-10-26,CL024,Sneha Pawar,App Development,BENCH,-,0,40
+2026-10-26,CL025,Harish Kumar,Security,P-101,Aarogya Health Network,36,4
+2026-11-02,CL009,Aditya Rao,Cloud & SRE,P-101,Aarogya Health Network,34,6
+2026-11-02,CL010,Meghna Joshi,App Development,P-103,Bazaarline Retail,40,0
+2026-11-02,CL011,Farah Khan,Cloud & SRE,P-101,Aarogya Health Network,36,4
+2026-11-02,CL012,Siddharth Pillai,Cloud & SRE,P-101,Aarogya Health Network,34,6
+2026-11-02,CL013,Tanvi Deshpande,Cloud & SRE,BENCH,-,0,40
+2026-11-02,CL014,Kunal Bhatia,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-11-02,CL015,Ritika Bose,App Development,P-102,Nilgiri Cooperative Bank,32,8
+2026-11-02,CL016,Omkar Kulkarni,App Development,P-102,Nilgiri Cooperative Bank,36,4
+2026-11-02,CL017,Ishaan Gupta,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-11-02,CL018,Lavanya Menon,Data Engineering,P-102,Nilgiri Cooperative Bank,32,8
+2026-11-02,CL019,Yash Agarwal,App Development,P-103,Bazaarline Retail,40,0
+2026-11-02,CL020,Neha Saxena,App Development,P-103,Bazaarline Retail,38,2
+2026-11-02,CL021,Pranav Shetty,QA,P-102,Nilgiri Cooperative Bank,32,8
+2026-11-02,CL022,Aisha Siddiqui,QA,P-103,Bazaarline Retail,36,4
+2026-11-02,CL023,Rahul Jain,Data Engineering,BENCH,-,0,36
+2026-11-02,CL024,Sneha Pawar,App Development,BENCH,-,0,40
+2026-11-02,CL025,Harish Kumar,Security,P-101,Aarogya Health Network,38,2
+2026-11-09,CL009,Aditya Rao,Cloud & SRE,P-101,Aarogya Health Network,38,8
+2026-11-09,CL010,Meghna Joshi,App Development,P-103,Bazaarline Retail,32,8
+2026-11-09,CL011,Farah Khan,Cloud & SRE,P-101,Aarogya Health Network,42,4
+2026-11-09,CL012,Siddharth Pillai,Cloud & SRE,P-101,Aarogya Health Network,44,2
+2026-11-09,CL013,Tanvi Deshpande,Cloud & SRE,BENCH,-,0,32
+2026-11-09,CL014,Kunal Bhatia,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-11-09,CL015,Ritika Bose,App Development,P-102,Nilgiri Cooperative Bank,36,4
+2026-11-09,CL016,Omkar Kulkarni,App Development,P-102,Nilgiri Cooperative Bank,32,8
+2026-11-09,CL017,Ishaan Gupta,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-11-09,CL018,Lavanya Menon,Data Engineering,P-102,Nilgiri Cooperative Bank,34,6
+2026-11-09,CL019,Yash Agarwal,App Development,P-103,Bazaarline Retail,40,0
+2026-11-09,CL020,Neha Saxena,App Development,P-103,Bazaarline Retail,38,2
+2026-11-09,CL021,Pranav Shetty,QA,P-102,Nilgiri Cooperative Bank,38,2
+2026-11-09,CL022,Aisha Siddiqui,QA,P-103,Bazaarline Retail,38,2
+2026-11-09,CL023,Rahul Jain,Data Engineering,BENCH,-,0,36
+2026-11-09,CL024,Sneha Pawar,App Development,BENCH,-,0,40
+2026-11-09,CL025,Harish Kumar,Security,P-101,Aarogya Health Network,42,4
+2026-11-16,CL009,Aditya Rao,Cloud & SRE,P-101,Aarogya Health Network,38,2
+2026-11-16,CL010,Meghna Joshi,App Development,P-103,Bazaarline Retail,34,6
+2026-11-16,CL011,Farah Khan,Cloud & SRE,P-101,Aarogya Health Network,32,8
+2026-11-16,CL012,Siddharth Pillai,Cloud & SRE,P-101,Aarogya Health Network,40,0
+2026-11-16,CL013,Tanvi Deshpande,Cloud & SRE,BENCH,-,0,40
+2026-11-16,CL014,Kunal Bhatia,App Development,P-102,Nilgiri Cooperative Bank,36,4
+2026-11-16,CL015,Ritika Bose,App Development,P-102,Nilgiri Cooperative Bank,36,4
+2026-11-16,CL016,Omkar Kulkarni,App Development,P-102,Nilgiri Cooperative Bank,38,2
+2026-11-16,CL017,Ishaan Gupta,App Development,P-102,Nilgiri Cooperative Bank,36,4
+2026-11-16,CL018,Lavanya Menon,Data Engineering,P-102,Nilgiri Cooperative Bank,34,6
+2026-11-16,CL019,Yash Agarwal,App Development,P-103,Bazaarline Retail,38,2
+2026-11-16,CL020,Neha Saxena,App Development,P-103,Bazaarline Retail,40,0
+2026-11-16,CL021,Pranav Shetty,QA,P-102,Nilgiri Cooperative Bank,32,8
+2026-11-16,CL022,Aisha Siddiqui,QA,P-103,Bazaarline Retail,34,6
+2026-11-16,CL023,Rahul Jain,Data Engineering,BENCH,-,0,40
+2026-11-16,CL024,Sneha Pawar,App Development,BENCH,-,0,32
+2026-11-16,CL025,Harish Kumar,Security,P-101,Aarogya Health Network,34,6
+2026-11-23,CL009,Aditya Rao,Cloud & SRE,P-101,Aarogya Health Network,32,8
+2026-11-23,CL010,Meghna Joshi,App Development,P-103,Bazaarline Retail,40,0
+2026-11-23,CL011,Farah Khan,Cloud & SRE,P-101,Aarogya Health Network,38,2
+2026-11-23,CL012,Siddharth Pillai,Cloud & SRE,P-101,Aarogya Health Network,34,6
+2026-11-23,CL013,Tanvi Deshpande,Cloud & SRE,BENCH,-,0,32
+2026-11-23,CL014,Kunal Bhatia,App Development,P-102,Nilgiri Cooperative Bank,32,8
+2026-11-23,CL015,Ritika Bose,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-11-23,CL016,Omkar Kulkarni,App Development,P-102,Nilgiri Cooperative Bank,40,0
+2026-11-23,CL017,Ishaan Gupta,App Development,P-102,Nilgiri Cooperative Bank,38,2
+2026-11-23,CL018,Lavanya Menon,Data Engineering,P-102,Nilgiri Cooperative Bank,40,0
+2026-11-23,CL019,Yash Agarwal,App Development,P-103,Bazaarline Retail,40,0
+2026-11-23,CL020,Neha Saxena,App Development,P-103,Bazaarline Retail,36,4
+2026-11-23,CL021,Pranav Shetty,QA,P-102,Nilgiri Cooperative Bank,36,4
+2026-11-23,CL022,Aisha Siddiqui,QA,P-103,Bazaarline Retail,40,0
+2026-11-23,CL023,Rahul Jain,Data Engineering,BENCH,-,0,36
+2026-11-23,CL024,Sneha Pawar,App Development,BENCH,-,0,32
+2026-11-23,CL025,Harish Kumar,Security,P-101,Aarogya Health Network,34,6

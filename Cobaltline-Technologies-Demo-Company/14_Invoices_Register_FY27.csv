@@ -1,0 +1,16 @@
+invoice_no,client,project_code,invoice_date,description,taxable_value_inr,gst_18_inr,invoice_total_inr,due_date,status,days_overdue
+CL/26-27/2601,Aarogya Health Network,P-101,2026-04-01,"Managed services fee, April 2026",1200000,216000,1416000,2026-05-16,Paid,0
+CL/26-27/2602,Aarogya Health Network,P-101,2026-05-01,"Managed services fee, May 2026",1200000,216000,1416000,2026-06-15,Paid,0
+CL/26-27/2603,Aarogya Health Network,P-101,2026-06-01,"Managed services fee, June 2026",1200000,216000,1416000,2026-07-16,Paid,0
+CL/26-27/2604,Aarogya Health Network,P-101,2026-07-01,"Managed services fee, July 2026",1200000,216000,1416000,2026-08-15,Paid,0
+CL/26-27/2605,Aarogya Health Network,P-101,2026-08-01,"Managed services fee, August 2026",1200000,216000,1416000,2026-09-15,Paid,0
+CL/26-27/2606,Aarogya Health Network,P-101,2026-09-01,"Managed services fee, September 2026",1200000,216000,1416000,2026-10-16,Paid,0
+CL/26-27/2607,Aarogya Health Network,P-101,2026-10-01,"Managed services fee, October 2026",1200000,216000,1416000,2026-11-15,Paid,0
+CL/26-27/2608,Aarogya Health Network,P-101,2026-11-01,"Managed services fee, November 2026",1200000,216000,1416000,2026-12-16,Open,0
+CL/26-27/2609,Nilgiri Cooperative Bank,P-102,2026-06-30,Milestone M1 - Discovery and architecture,3600000,648000,4248000,2026-08-14,Paid,0
+CL/26-27/2610,Nilgiri Cooperative Bank,P-102,2026-09-30,Milestone M2 - Data migration design,4500000,810000,5310000,2026-11-14,Paid,0
+CL/26-27/2611,Bazaarline Retail,P-103,2026-07-30,"Time and material, July 2026",780000,140400,920400,2026-09-13,Paid,0
+CL/26-27/2612,Bazaarline Retail,P-103,2026-08-30,"Time and material, August 2026",812000,146160,958160,2026-10-14,Paid,0
+CL/26-27/2613,Bazaarline Retail,P-103,2026-09-30,"Time and material, September 2026",845000,152100,997100,2026-11-14,Overdue,16
+CL/26-27/2614,Bazaarline Retail,P-103,2026-10-30,"Time and material, October 2026",860000,154800,1014800,2026-12-14,Open,0
+CL/26-27/2615,Bazaarline Retail,P-103,2026-11-30,"Time and material, November 2026",872000,156960,1028960,2027-01-14,Open,0

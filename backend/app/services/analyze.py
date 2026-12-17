@@ -37,14 +37,16 @@ RX_EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
 _MON = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*"
 # 12/11/2026 · November 12, 2026 · 12 November 2026 · 2026-11-12
 RX_DATE = re.compile(rf"\b(?:\d{{1,2}}[/-]\d{{1,2}}[/-]\d{{2,4}}|{_MON} \d{{1,2}},? \d{{4}}|\d{{1,2}} {_MON},? \d{{4}}|\d{{4}}-\d{{2}}-\d{{2}})\b")
-RX_RISK = re.compile(r"\b(termination|liability|indemnif|penalt|breach|arbitration|non-compete|confidential)\w*\b", re.I)
+RX_RISK = re.compile(r"\b(termination|liability|indemnif|penalt|breach|arbitration|non-compete|confidential"
+                     r"|liquidated damages|service credit|exclusion)\w*\b", re.I)
 # Skills across professions, not only software: a quality engineer's or an
 # accountant's resume used to come back "no skills found".
 RX_SKILL = re.compile(
     r"\b(python|java(script)?|typescript|react|sql|docker|kubernetes|aws|azure|fastapi|ml|ai|langchain"
     r"|excel|power ?bi|tableau|minitab|sap|tally|autocad|solidworks|catia|matlab"
     r"|six sigma|lean|kaizen|8d|ppap|apqp|p?fmea|spc|msa|gauge r&r|cmm|gd&t|iatf 16949|iso 9001"
-    r"|project management|agile|scrum|gst|ifrs|auditing|recruitment|payroll|negotiation)\b", re.I)
+    r"|project management|agile|scrum|gst|ifrs|auditing|recruitment|payroll|negotiation"
+    r"|terraform|ansible|linux|postgres(?:ql)?|prometheus|grafana|helm|jenkins|ci/cd|gcp|itil|devops|kafka|redis|golang|bash)\b", re.I)
 
 
 def _doc_text(db: Session, doc: Document, limit: int = 14) -> str:
@@ -64,8 +66,11 @@ def _heuristic(kind: str, doc: Document, text: str) -> dict:
     money = RX_MONEY.findall(text)[:4]
     emails = RX_EMAIL.findall(text)[:2]
     dates = RX_DATE.findall(text)[:3]
-    risks = sorted({m.group(0).lower() for m in RX_RISK.finditer(text)})[:5]
-    skills = sorted({m.group(0).lower() for m in RX_SKILL.finditer(text)})[:8]
+    by_stem: dict[str, str] = {}  # one word per stem: not both "confidential" and "confidentiality"
+    for m in RX_RISK.finditer(text):
+        by_stem.setdefault(m.group(1).lower(), m.group(0).lower())
+    risks = sorted(by_stem.values())[:6]
+    skills = list(dict.fromkeys(m.group(0).lower() for m in RX_SKILL.finditer(text)))[:10]  # resume order
     words = len(text.split())
 
     hl: list[dict] = [{"label": "Length", "value": f"{words} words · {doc.chunk_count} chunks", "status": "good" if words > 120 else "warn"}]

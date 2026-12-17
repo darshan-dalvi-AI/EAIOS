@@ -260,8 +260,13 @@ class Orchestrator:
                         task=subtask[:140], user=self.user.full_name)
 
             if parallel:
-                # own session per thread — SQLAlchemy sessions are not thread-safe
+                # own session per thread — SQLAlchemy sessions are not thread-safe.
+                # SECURITY: a fresh session carries no workspace, and with none
+                # the tenant filter is skipped — this branch used to search and
+                # query every company's data whenever the semantic router fanned
+                # out (i.e. on every chat with a real model). Pin it first.
                 with SessionLocal() as db:
+                    db.info["org_id"] = self.db.info.get("org_id") or self.user.org_id
                     user = db.get(User, self.user.id) or self.user
                     agent = AGENT_MAP[agent_id](db, user)
                     with span(agent.name, kind="agent", task=subtask[:120], parallel=True) as s:

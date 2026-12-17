@@ -122,7 +122,9 @@ class _GuardReject(Exception):
 
 SYSTEM = (
     "You are the SQL Agent. Generate a single read-only SQL SELECT statement for the schema below. "
-    "Return ONLY the SQL, no prose, no code fences."
+    "Text values must match the stored values exactly: copy names, codes and date formats from the "
+    "'e.g.' examples (dates stored as text like '2026-10-08' are compared as text, e.g. LIKE '2026-10%'). "
+    "Use LIKE with % for partial names. Return ONLY the SQL, no prose, no code fences."
 )
 
 
@@ -152,6 +154,10 @@ class SQLAgent(BaseAgent):
 
             try:
                 columns, rows = self._run_query(scoped, params)
+                if not rows and attempt == 0:
+                    retry = self._retry_empty(question, sql)
+                    if retry is not None:
+                        return retry
                 corrected = f" Self-corrected after {attempt} failed attempt(s)." if attempt else ""
                 return SQLOut(
                     sql=sql,
@@ -200,6 +206,44 @@ class SQLAgent(BaseAgent):
             return columns, rows
         result = self.db.execute(text(scoped), params)
         return list(result.keys()), [[_cell(v) for v in row] for row in result.fetchmany(MAX_ROWS)]
+
+    def _retry_empty(self, question: str, sql: str) -> SQLOut | None:
+        """A query that runs but finds nothing usually filtered on a value
+        written differently from the data ('Orion Motors' for 'Orion Motors
+        Ltd.', 'Oct 2026' for '2026-10-08'). Ask once for a rewrite against
+        the example values; keep it only if it validates, stays in the
+        workspace and actually returns rows. Otherwise the honest empty result
+        stands. No-op on the mock provider."""
+        from app.llm.provider import get_llm
+
+        if get_llm().name == "mock":
+            return None
+        try:
+            raw = safe_complete(
+                "You are the SQL Agent's self-check. Your query ran but returned no rows. If a filter value "
+                "does not match how the data is stored (see the 'e.g.' examples), rewrite the query. "
+                "Return ONLY one read-only SELECT statement — no prose, no fences.",
+                f"SCHEMA:\n{schema_description(self.db)}\n\nQUESTION: {question}\n\n"
+                f"QUERY THAT RETURNED 0 ROWS:\n{sql}\n\nRewritten SQL:",
+            )
+            fixed = raw.strip().strip("`").removeprefix("sql").strip()
+            if not fixed.lower().startswith("select") or fixed == sql or self._validate(fixed):
+                return None
+            scoped, params = self._tenant_scope(fixed)
+            columns, rows = self._run_query(scoped, params)
+        except Exception:  # noqa: BLE001 — the first (empty) answer is still valid
+            self.db.rollback()
+            return None
+        if not rows:
+            return None
+        return SQLOut(
+            sql=fixed,
+            explanation=f"Returned {len(rows)} row(s) across {len(columns)} column(s). "
+                        f"Read-only guardrails enforced (SELECT-only, LIMIT {MAX_ROWS}). "
+                        "Re-checked the filter values after the first query found nothing.",
+            columns=columns,
+            rows=rows,
+        )
 
     def _reflect(self, question: str, failed_sql: str, error: str) -> str | None:
         """Reflection loop: ask the LLM to repair its own query. No-op on mock."""
@@ -381,11 +425,59 @@ def schema_description(db=None) -> str:
             from app.models import DataTable
 
             for dt in db.query(DataTable).order_by(DataTable.created_at.desc()).limit(25):
-                cols = ", ".join(f"{c['name']} {c['type']}" for c in json.loads(dt.columns or "[]"))
+                spec = json.loads(dt.columns or "[]")
+                cols = ", ".join(f"{c['name']} {c['type']}" for c in spec)
                 lines.append(f"{dt.table_name}({cols})  -- '{dt.title}' extracted from document '{dt.doc_title}'")
+                examples = _column_examples(db, dt.table_name, spec)
+                if examples:
+                    lines.append(f"    e.g. {examples}")
         except Exception:  # noqa: BLE001 — schema listing must never fail
             pass
     return "\n".join(lines)
+
+
+_DT_NAME = re.compile(r"^dt_[a-z0-9_]{1,60}$")
+
+
+def _column_examples(db, table_name: str, spec: list[dict]) -> str:
+    """Up to three real values per text column of an extracted table.
+
+    Without them the model guesses how values are written and filters on
+    'Orion Motors' when the data says 'Orion Motors Ltd.', or on 'Oct 2026'
+    when dates are stored as '2026-10-08' — the query runs, finds nothing,
+    and the answer is wrong. The table is one of this workspace's own (the
+    DataTable listing is tenant-scoped), so sampling it reveals nothing new.
+    """
+    if not _DT_NAME.match(table_name or ""):
+        return ""
+    text_cols = [c["name"] for c in spec if str(c.get("type", "")).upper() not in ("INTEGER", "REAL", "NUMERIC")]
+    if not text_cols:
+        return ""
+    try:
+        with db.begin_nested():
+            result = db.execute(text(f'SELECT * FROM "{table_name}" LIMIT 40'))
+            names = list(result.keys())
+            rows = result.fetchall()
+    except Exception:  # noqa: BLE001 — examples are a hint, never a failure
+        return ""
+    parts = []
+    for col in text_cols[:12]:
+        if col not in names:
+            continue
+        i = names.index(col)
+        seen: list[str] = []
+        for row in rows:
+            v = row[i]
+            if v is None or v == "":
+                continue
+            v = str(v)[:40].replace("'", "''")
+            if v not in seen:
+                seen.append(v)
+            if len(seen) == 3:
+                break
+        if seen:
+            parts.append(f"{col}: " + " | ".join(f"'{v}'" for v in seen))
+    return "; ".join(parts)
 
 
 def _cell(v):

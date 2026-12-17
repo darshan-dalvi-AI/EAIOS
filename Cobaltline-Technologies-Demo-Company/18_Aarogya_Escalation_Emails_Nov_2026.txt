@@ -1,0 +1,99 @@
+EMAIL THREAD - Aarogya Health Network patient portal outage (INC-2611-024)
+Exported from the Cobaltline account mailbox on 21 November 2026.
+(Cobaltline Technologies and Aarogya Health Network are fictional companies created to demonstrate K-OS.)
+
+----------------------------------------------------------------------
+From:    Dr. Meera Krishnan <meera.krishnan@aarogyahealth.example>
+To:      Karan Malhotra <karan.malhotra@cobaltline.example>
+Cc:      Nisha Kapoor <nisha.kapoor@cobaltline.example>
+Date:    Saturday, 14 November 2026, 08:32
+Subject: Patient portal down for almost four hours last night - formal complaint
+
+Karan,
+
+Our patient portal and the appointment API were down from 02:10 to 05:50 this morning. That is
+220 minutes. Night-shift staff at three hospitals could not see lab reports and 140 tele-consult
+bookings failed. Your status updates were also late: the first one reached us at 03:05, not
+within the 30 minutes promised in the Major Incident Procedure.
+
+Under Schedule 2 of our Master Services Agreement (CL-AHN-MSA-2025) we expect:
+1. A written root cause analysis within five business days of restoration.
+2. The service credit for November to be applied on the next invoice without us having to chase it.
+3. Confirmation that no patient data was exposed.
+
+This is the second database problem this year. Please also tell me whether any other certificate
+or credential in our environment is close to expiry.
+
+Regards,
+Dr. Meera Krishnan
+Chief Information Officer, Aarogya Health Network
+
+----------------------------------------------------------------------
+From:    Karan Malhotra <karan.malhotra@cobaltline.example>
+To:      Rohan Iyer <rohan.iyer@cobaltline.example>
+Cc:      Nisha Kapoor <nisha.kapoor@cobaltline.example>; Aditya Rao <aditya.rao@cobaltline.example>
+Date:    Saturday, 14 November 2026, 09:05
+Subject: FW: Patient portal down for almost four hours last night - formal complaint
+
+Rohan, forwarding Dr. Krishnan's mail. She is upset about the late first update as much as the
+outage itself. Can you send me a plain-English timeline by noon so I can call her? Also, what do
+we owe them in service credits? I don't want her to have to ask twice.
+
+Karan
+
+----------------------------------------------------------------------
+From:    Rohan Iyer <rohan.iyer@cobaltline.example>
+To:      Karan Malhotra <karan.malhotra@cobaltline.example>
+Cc:      Nisha Kapoor; Aditya Rao; Priyanka Sethi <priyanka.sethi@cobaltline.example>
+Date:    Saturday, 14 November 2026, 11:48
+Subject: RE: FW: Patient portal down - timeline
+
+Karan, timeline from the bridge notes (all times IST):
+
+02:10  Disk failure on db-primary-01. Automatic failover to db-standby-02 starts.
+02:19  On-call SRE Aditya Rao acknowledges the page (response within the 15-minute target).
+02:25  Failover completes on the database side but the portal and appointment API cannot connect:
+       TLS handshake errors. The certificate on db-standby-02 had expired on 9 November.
+03:05  First status update sent to Aarogya (late - should have gone by 02:40).
+03:40  Root cause of the connection errors confirmed. Decision to issue a new certificate rather
+       than fail back to the damaged primary.
+05:10  New certificate installed on db-standby-02; PgBouncer restarted.
+05:50  Portal and appointment API fully restored. Smoke tests pass.
+
+Why it happened: db-standby-02 was not on auto-renew. The expiry alert went to the mailbox of an
+engineer who left in August. Our failover runbook RB-DB-07 (rev 3) has no step to check replica
+certificates before or during a failover, so nobody looked there first.
+
+Data: no patient data was exposed. Priyanka has checked the access logs.
+
+Credits: Priyanka/Vivek to confirm, but by my count November availability is about 99.49%,
+which falls in the 99.00-99.49% band of Schedule 2. I will put the exact figure in the RCA.
+
+Rohan
+
+----------------------------------------------------------------------
+From:    Vivek Nair <vivek.nair@cobaltline.example>
+To:      Karan Malhotra; Rohan Iyer
+Date:    Monday, 16 November 2026, 10:15
+Subject: RE: Aarogya service credit
+
+November has 43,200 minutes. 220 minutes down gives 99.491% availability. Schedule 2 band
+99.00% to 99.49% means a 20% credit on the monthly fee of Rs 12,00,000, so Rs 2,40,000.
+I will show it as a separate line on the December invoice (CL/26-27 series) so their finance
+team can see it. Please don't promise anything bigger on the call.
+
+Vivek
+
+----------------------------------------------------------------------
+From:    Dr. Meera Krishnan <meera.krishnan@aarogyahealth.example>
+To:      Karan Malhotra
+Cc:      Nisha Kapoor; Rohan Iyer
+Date:    Tuesday, 17 November 2026, 16:40
+Subject: RE: Patient portal down - RCA date
+
+Karan, thank you for the call. Just so we are aligned: restoration was on Saturday, so five
+business days means we expect the RCA by Friday 20 November. Please include the fixed runbook
+and your plan for certificate monitoring. If availability drops below 99.5% again in the next
+few months, we will have to look at the chronic-failure clause.
+
+Meera

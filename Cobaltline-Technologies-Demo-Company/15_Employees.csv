@@ -1,0 +1,27 @@
+emp_id,name,team,role,project,location,joining_date,reports_to,email
+CL001,Arjun Mehta,Leadership,Chief Executive Officer,-,Pune,2014-04-01,-,arjun.mehta@cobaltline.example
+CL002,Nisha Kapoor,Delivery,VP Delivery,-,Pune,2015-06-15,Arjun Mehta,nisha.kapoor@cobaltline.example
+CL003,Rohan Iyer,Cloud & SRE,Head of Cloud & Managed Services,P-101,Bengaluru,2016-02-08,Nisha Kapoor,rohan.iyer@cobaltline.example
+CL004,Divya Raman,Delivery,Delivery Manager - Nilgiri,P-102,Pune,2017-09-11,Nisha Kapoor,divya.raman@cobaltline.example
+CL005,Karan Malhotra,Sales,Account Manager - Aarogya,-,Bengaluru,2019-01-21,Arjun Mehta,karan.malhotra@cobaltline.example
+CL006,Priyanka Sethi,Security,CISO,-,Pune,2018-03-05,Arjun Mehta,priyanka.sethi@cobaltline.example
+CL007,Vivek Nair,Finance,Finance Controller,-,Pune,2016-11-14,Arjun Mehta,vivek.nair@cobaltline.example
+CL008,Sana Qureshi,Human Resources,HR Manager,-,Pune,2018-07-02,Arjun Mehta,sana.qureshi@cobaltline.example
+CL009,Aditya Rao,Cloud & SRE,SRE Lead,P-101,Bengaluru,2019-05-13,Rohan Iyer,aditya.rao@cobaltline.example
+CL010,Meghna Joshi,App Development,Tech Lead,P-103,Pune,2020-01-06,Nisha Kapoor,meghna.joshi@cobaltline.example
+CL011,Farah Khan,Cloud & SRE,SRE Engineer,P-101,Bengaluru,2021-08-16,Aditya Rao,farah.khan@cobaltline.example
+CL012,Siddharth Pillai,Cloud & SRE,SRE Engineer,P-101,Bengaluru,2022-03-21,Aditya Rao,siddharth.pillai@cobaltline.example
+CL013,Tanvi Deshpande,Cloud & SRE,Cloud Engineer,-,Pune,2023-07-10,Rohan Iyer,tanvi.deshpande@cobaltline.example
+CL014,Kunal Bhatia,App Development,Senior Developer,P-102,Pune,2018-10-01,Divya Raman,kunal.bhatia@cobaltline.example
+CL015,Ritika Bose,App Development,Senior Developer,P-102,Pune,2019-12-02,Divya Raman,ritika.bose@cobaltline.example
+CL016,Omkar Kulkarni,App Development,Developer,P-102,Pune,2022-06-20,Kunal Bhatia,omkar.kulkarni@cobaltline.example
+CL017,Ishaan Gupta,App Development,Developer,P-102,Pune,2023-02-13,Kunal Bhatia,ishaan.gupta@cobaltline.example
+CL018,Lavanya Menon,Data Engineering,Data Engineer,P-102,Bengaluru,2021-04-05,Divya Raman,lavanya.menon@cobaltline.example
+CL019,Yash Agarwal,App Development,Developer,P-103,Pune,2022-09-12,Meghna Joshi,yash.agarwal@cobaltline.example
+CL020,Neha Saxena,App Development,Developer,P-103,Pune,2023-05-22,Meghna Joshi,neha.saxena@cobaltline.example
+CL021,Pranav Shetty,QA,QA Lead,P-102,Pune,2019-08-19,Divya Raman,pranav.shetty@cobaltline.example
+CL022,Aisha Siddiqui,QA,QA Engineer,P-103,Pune,2022-11-07,Pranav Shetty,aisha.siddiqui@cobaltline.example
+CL023,Rahul Jain,Data Engineering,Data Engineer,-,Bengaluru,2024-01-15,Rohan Iyer,rahul.jain@cobaltline.example
+CL024,Sneha Pawar,App Development,Developer,-,Pune,2024-06-03,Meghna Joshi,sneha.pawar@cobaltline.example
+CL025,Harish Kumar,Security,Security Analyst,P-101,Bengaluru,2021-02-22,Priyanka Sethi,harish.kumar@cobaltline.example
+CL026,Gauri Kale,Finance,Accounts Executive,-,Pune,2023-09-04,Vivek Nair,gauri.kale@cobaltline.example

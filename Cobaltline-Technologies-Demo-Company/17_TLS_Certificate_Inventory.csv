@@ -1,0 +1,9 @@
+hostname,client,environment,expires_on,auto_renew,owner,status_note
+portal.aarogyahealth.example,Aarogya Health Network,Production,2027-03-18,Yes,Aditya Rao,Valid
+db-primary-01.aarogya.internal,Aarogya Health Network,Production,2027-01-22,Yes,Aditya Rao,Valid
+db-standby-02.aarogya.internal,Aarogya Health Network,Production,2027-11-14,No,Aditya Rao,Renewed 2026-11-14 after expiring 2026-11-09 (INC-2611-014)
+api.nilgiribank.example,Nilgiri Cooperative Bank,UAT,2026-12-12,No,Kunal Bhatia,Expires in 12 days
+sso.nilgiribank.example,Nilgiri Cooperative Bank,UAT,2026-12-28,No,Kunal Bhatia,Expires in 28 days
+shop.bazaarline.example,Bazaarline Retail,Production,2027-01-05,Yes,Meghna Joshi,Valid
+vpn.cobaltline.example,Cobaltline (internal),Production,2026-12-20,No,Harish Kumar,Expires in 20 days
+grafana.cobaltline.example,Cobaltline (internal),Production,2027-06-30,Yes,Tanvi Deshpande,Valid
