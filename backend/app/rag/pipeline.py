@@ -110,11 +110,30 @@ def _ingest(doc_id: str, path: str) -> None:
         except Exception as exc:  # noqa: BLE001
             db.rollback()
             doc = db.get(Document, doc_id)
-            if doc is not None:
-                doc.status = "failed"
-                doc.error = str(exc)[:500]
-                db.commit()
+            if doc is None:
+                # Deleted while it waited or indexed (removed by its owner,
+                # starter samples cleared, an expired demo). Not a failure:
+                # tidy up what this run may have left and move on.
+                log.info("Document %s was deleted while indexing; skipped", doc_id)
+                _discard_partial_index(db, doc_id)
+                return
+            doc.status = "failed"
+            doc.error = str(exc)[:500]
+            db.commit()
             log.exception("Ingestion failed for %s", doc_id)
+
+
+def _discard_partial_index(db, doc_id: str) -> None:
+    try:
+        from app.rag import tables as dtables
+
+        dtables.drop_for_document(db, doc_id)
+        db.query(Chunk).filter(Chunk.document_id == doc_id).delete()
+        db.commit()
+        get_vectorstore().delete_document(doc_id)
+    except Exception:  # noqa: BLE001 — best effort; the document itself is gone
+        db.rollback()
+        log.warning("Could not tidy the partial index of deleted document %s", doc_id, exc_info=True)
 
 
 def delete_document_vectors(doc_id: str) -> None:

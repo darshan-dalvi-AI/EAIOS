@@ -81,15 +81,25 @@ def put(key: str, src_path: str) -> None:
     storage is disabled; failures are logged but swallowed."""
     if not enabled():
         return
+    if not os.path.exists(src_path):
+        # Deleted before the mirror ran (a document removed right after it
+        # was uploaded, or starter samples cleared during setup). Nothing to
+        # copy - not a failure, and it was flooding the error log.
+        log.info("Storage mirror skipped for %s: the file was already deleted", key)
+        return
     try:
         with open(src_path, "rb") as f:
             data = f.read()
-        httpx.post(
+        r = httpx.post(
             _object_url(key),
             headers={**_headers(), "x-upsert": "true", "Content-Type": "application/octet-stream"},
             content=data,
             timeout=45, trust_env=False,
         )
+        if r.status_code >= 300:
+            # A refused upload used to pass silently, leaving a document that
+            # disappears on the next redeploy.
+            log.warning("Supabase Storage refused %s: HTTP %s", key, r.status_code)
     except Exception:  # noqa: BLE001 — local copy still serves this container
         log.warning("Supabase Storage upload failed for %s", key, exc_info=True)
 

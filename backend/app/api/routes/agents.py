@@ -49,13 +49,28 @@ def sql_assistant(body: SQLIn, db: Session = Depends(get_db), user: User = Depen
 def sql_schema(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Live database explorer: platform tables + structured tables extracted
     from uploaded documents (advanced parsing), with row counts."""
+    # Counted through the SQL agent's own guard, so each number is what this
+    # person could actually query. The raw COUNT(*) used here before bypassed
+    # the tenant filter: a brand-new demo workspace's SQL Studio listed 19
+    # organizations, 138 documents and 64 users - every company's totals.
+    # Tables the agent refuses (the tenant registry, credentials, private
+    # notes) are not listed at all, and secret columns are left out.
+    from app.agents.sql_agent import SECRET_COLUMNS, SENSITIVE_DENY, SQLAgent
+
+    guard = SQLAgent(db, user)
     out = []
     for table in Base.metadata.sorted_tables:
+        if table.name in SENSITIVE_DENY:
+            continue
         try:
-            count = db.execute(text(f'SELECT COUNT(*) FROM "{table.name}"')).scalar() or 0
-        except Exception:  # noqa: BLE001 — table may not exist yet
-            count = 0
-        out.append({"table": table.name, "rows": count, "columns": [c.name for c in table.columns]})
+            scoped, params = guard._tenant_scope(f'SELECT COUNT(*) FROM "{table.name}"')
+            with db.begin_nested():
+                count = db.execute(text(scoped), params).scalar() or 0
+        except Exception:  # noqa: BLE001 — refused by the guard, or not created yet
+            continue
+        hidden = SECRET_COLUMNS.get(table.name, set())
+        out.append({"table": table.name, "rows": count,
+                    "columns": [c.name for c in table.columns if c.name not in hidden]})
     for dt in db.scalars(select(DataTable).order_by(DataTable.created_at.desc()).limit(50)):
         out.append({
             "table": dt.table_name, "rows": dt.row_count,

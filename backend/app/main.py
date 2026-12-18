@@ -447,6 +447,12 @@ def health():
         # Name only — no query, no URL. Enough to see at a glance that the
         # deployment is on durable storage rather than a container-local file.
         info["database"] = engine.dialect.name
+        from app.core.database import rls_enabled
+
+        # Whether SQL-agent queries run under the row-level-security role
+        # (false = the regex guard alone). It was silently off on the live
+        # database for weeks; now it is visible.
+        info["sql_rls"] = rls_enabled()
     except Exception:  # noqa: BLE001
         pass
     import os as _os_h
@@ -467,8 +473,34 @@ def health():
     return info
 
 
+_schema_probe = {"at": 0.0, "value": None}
+_schema_probe_lock = __import__("threading").Lock()
+SCHEMA_PROBE_TTL = 600  # seconds
+
+
 @app.get("/api/health/schema")
 def schema_health():
+    """Cached. Each run reflects every table's indexes and constraints - 45
+    seconds of queries against the hosted database - and the endpoint needs no
+    login, so anyone requesting it repeatedly could hold the app's few
+    database connections. One run at a time, reused for ten minutes."""
+    import time as _t
+
+    cached = _schema_probe["value"]
+    if cached is not None and _t.monotonic() - _schema_probe["at"] < SCHEMA_PROBE_TTL:
+        return cached
+    if not _schema_probe_lock.acquire(blocking=False):
+        return cached or {"status": "checking", "version": settings.VERSION,
+                          "detail": "A schema check is already running. Try again in a minute."}
+    try:
+        value = _schema_health_now()
+        _schema_probe.update(at=_t.monotonic(), value=value)
+        return value
+    finally:
+        _schema_probe_lock.release()
+
+
+def _schema_health_now():
     """Is the live database's shape still the shape the code expects?
 
     This exists because of a failure that was invisible from outside. A column

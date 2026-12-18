@@ -172,7 +172,7 @@ export default function IndustryWizard() {
                   <input type="checkbox" checked={withSamples} data-testid="with-samples"
                          onChange={(e) => setWithSamples(e.target.checked)} />
                   <span>
-                    <b>Add example {chosen.name.split(" &")[0].toLowerCase()} documents</b>
+                    <b>Add example {fieldLabel(chosen.name)} documents</b>
                     <span>So the questions above answer immediately. Clearly labelled,
                       and removable in one click.</span>
                   </span>
@@ -245,4 +245,11 @@ export default function IndustryWizard() {
       </div>
     </div>
   );
+}
+
+/** "IT Services & Consulting" -> "IT services": lower-case the words, keep acronyms. */
+export function fieldLabel(name: string): string {
+  return name.split(" &")[0].split(" ")
+    .map((w) => (w.length > 1 && w === w.toUpperCase() ? w : w.toLowerCase()))
+    .join(" ");
 }

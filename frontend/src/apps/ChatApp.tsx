@@ -20,7 +20,7 @@ const SUGGESTIONS = [
 ];
 
 export default function ChatApp() {
-  const { user, setAgentBusy, chatDraft, setChatDraft, industry } = useOS();
+  const { user, setAgentBusy, chatDraft, setChatDraft, industry, demo } = useOS();
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [agent, setAgent] = useState("auto");
@@ -31,7 +31,11 @@ export default function ChatApp() {
   const abortRef = useRef<AbortController | null>(null);
   const lastUserText = useRef("");
 
-  useEffect(() => { apiStudioList().then((a) => setCustomAgents(a.filter((x) => x.enabled))).catch(() => {}); }, []);
+  // Reloaded when the field changes: choosing one in the setup wizard creates
+  // its specialist agents, which otherwise stayed missing from Route until a
+  // page reload - and a demo workspace does not survive a reload.
+  const loadAgents = () => { apiStudioList().then((a) => setCustomAgents(a.filter((x) => x.enabled))).catch(() => {}); };
+  useEffect(loadAgents, [industry]);
 
   // The blank chat is where a new workspace decides whether this product is for
   // them. Offering "Summarize Q3 revenue" to a clinic answers that badly, so
@@ -158,7 +162,7 @@ export default function ChatApp() {
         <div style={{ marginLeft: "auto", display: "flex", gap: 8, alignItems: "center" }}>
           <label className="faint" style={{ fontSize: 11 }} htmlFor="agent-select">Route</label>
           <select id="agent-select" className="plain" value={agent}
-                  onMouseDown={() => apiStudioList().then((a) => setCustomAgents(a.filter((x) => x.enabled))).catch(() => {})}
+                  onMouseDown={loadAgents} onFocus={loadAgents}
                   onChange={(e) => setAgent(e.target.value)}>
             <option value="auto">Auto (planner)</option>
             {AGENTS.map((a) => (
@@ -186,7 +190,7 @@ export default function ChatApp() {
           <div className="empty">
             <div className="orb" style={{ width: 34, height: 34 }} />
             <h2 className="h-display" style={{ fontSize: 19 }}>
-              Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}, {user?.full_name.split(" ")[0]}
+              Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"}{greetName(user?.full_name, demo)}
             </h2>
             <p className="muted" style={{ maxWidth: 400, margin: 0 }}>
               Ask anything about your enterprise knowledge. The planner routes each request to the right agent automatically.
@@ -412,4 +416,11 @@ function Bubble({ msg, isLast, canRegenerate, onRegenerate }: {
       )}
     </div>
   );
+}
+
+/** ", Asha" - or nothing for a demo persona, whose "name" is a job title
+ *  ("Good afternoon, System" read as a bug). */
+export function greetName(fullName: string | undefined, demo: boolean): string {
+  const first = (fullName || "").trim().split(/\s+/)[0];
+  return !first || demo ? "" : `, ${first}`;
 }

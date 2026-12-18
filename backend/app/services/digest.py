@@ -156,7 +156,11 @@ def build(db: Session, user: User, now: datetime | None = None) -> dict:
         Task.org_id == user.org_id, Task.status == "done", Task.updated_at >= since_naive)) or 0
 
     empty = not due and not new_doc_count and not closed
-    first = user.full_name.split(" ")[0] if user.full_name else "there"
+    # A demo persona's "name" is a job title ("System Administrator"), which
+    # made the digest open "Good morning, System."
+    from app.services.demo import is_persona_name
+
+    first = user.full_name.split(" ")[0] if user.full_name and not is_persona_name(user.full_name) else "there"
     parts_text, parts_html = [], []
     if due:
         lines = [_task_line(t, today) for t in due]

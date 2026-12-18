@@ -65,6 +65,11 @@ _ALIASES = {
 }
 
 
+def is_persona_name(full_name: str) -> bool:
+    """True for the role personas demo accounts carry instead of a person's name."""
+    return full_name.strip() in {name for _role, name, _hue in _ROLE_BY_EMAIL.values()} | {"Demo User"}
+
+
 def _persona(email: str) -> tuple[str, str, int]:
     key = email.strip().lower()
     return _ROLE_BY_EMAIL.get(_ALIASES.get(key, key), ("admin", "Demo User", 265))

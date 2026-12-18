@@ -5,11 +5,22 @@ globally unique in the deployed database, and the only symptom was "a database
 error occurred" on someone else's screen. Diagnosing it needed server logs.
 These tests hold the endpoint that replaced that.
 """
+import pytest
 from fastapi.testclient import TestClient
 
+import app.main as main
 from app.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_probe():
+    """The probe caches its answer for ten minutes (it is slow on a hosted
+    database); each test here checks a different schema state."""
+    main._schema_probe.update(at=0.0, value=None)
+    yield
+    main._schema_probe.update(at=0.0, value=None)
 
 
 def test_a_healthy_schema_says_so():
