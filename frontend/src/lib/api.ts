@@ -1100,6 +1100,24 @@ export async function apiUploadDocument(file: File, onProgress?: (pct: number) =
     };
   }
 
+  // A busy server (503 with Retry-After: every database connection in use
+  // during a burst of uploads) is asked again instead of failing the file.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await sendUpload(file, onProgress);
+    } catch (e) {
+      const wait = e instanceof UploadBusy && attempt < 2 ? e.retryAfterMs : 0;
+      if (!wait) throw e instanceof UploadBusy ? new Error(e.message) : e;
+      await delay(wait);
+    }
+  }
+}
+
+class UploadBusy extends Error {
+  constructor(message: string, readonly retryAfterMs: number) { super(message); }
+}
+
+function sendUpload(file: File, onProgress?: (pct: number) => void): Promise<Doc> {
   const form = new FormData();
   form.append("file", file);
   const { token } = useOS.getState();
@@ -1113,6 +1131,11 @@ export async function apiUploadDocument(file: File, onProgress?: (pct: number) =
       if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100));
     };
     xhr.onload = () => {
+      if (xhr.status === 503) {
+        const secs = Number(xhr.getResponseHeader("Retry-After")) || 3;
+        reject(new UploadBusy("The server is busy. Please try again in a moment.", Math.min(secs, 10) * 1000));
+        return;
+      }
       if (xhr.status >= 200 && xhr.status < 300) {
         onProgress?.(100);
         try { resolve(toDoc(JSON.parse(xhr.responseText))); }

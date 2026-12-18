@@ -345,6 +345,17 @@ def database_error_shape(exc: BaseException) -> dict[str, str]:
 
 @app.exception_handler(SQLAlchemyError)
 async def _db_error(request: Request, exc: SQLAlchemyError):
+    from sqlalchemy.exc import TimeoutError as PoolTimeout
+
+    if isinstance(exc, PoolTimeout):
+        # Every pooled connection was busy for the whole wait (a burst of
+        # uploads, say). Nothing is wrong with the request or the data, so say
+        # "try again" - with a hint the app's upload retry understands - rather
+        # than reporting a database error.
+        log.warning("connection pool busy %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=503, headers={"Retry-After": "3"},
+                            content={"detail": "The server is busy. Please try again in a moment.",
+                                     "retry": True})
     ref = uuid.uuid4().hex[:12]
     log.exception("database error ref=%s %s %s", ref, request.method, request.url.path)
     return JSONResponse(

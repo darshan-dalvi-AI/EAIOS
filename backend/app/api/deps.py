@@ -1,7 +1,7 @@
 """Shared dependencies: DB session, current user, role guards."""
 from collections.abc import Generator
 
-from fastapi import Depends, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -10,8 +10,17 @@ from app.core.security import decode_token
 from app.models import User
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db(background: BackgroundTasks) -> Generator[Session, None, None]:
     db = SessionLocal()
+    # FastAPI closes this session only after the request's background tasks
+    # have run - and building the reply often reopens a transaction (reading
+    # a row the last commit expired). That transaction then held a pooled
+    # connection for as long as the slow work took: on the live site every
+    # uploaded file that was waiting to be indexed kept one, and the tenth
+    # upload found the pool (5 + 5) empty. Queued first, this runs right after
+    # the reply is sent and before any task the route added; no background
+    # task uses the request's session.
+    background.add_task(db.close)
     try:
         yield db
     finally:

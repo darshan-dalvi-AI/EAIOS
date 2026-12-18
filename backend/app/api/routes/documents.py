@@ -61,11 +61,15 @@ def upload(
         db.commit()
         raise
     db.commit()
+    # Read the reply now, while this request still has its connection. Built
+    # after audit.log's commit, it reloaded the row from inside response
+    # serialisation, where a busy pool surfaced as an unhandled 500.
+    out = DocumentOut.model_validate(doc, from_attributes=True)
 
     tasks.add_task(pipeline.ingest_document, doc.id, dest)
     tasks.add_task(storage.put, f"{doc.id}{ext}", dest)  # mirror to Supabase Storage (no-op if unset)
     audit.log(db, "document.upload", user.id, file.filename or "")
-    return doc
+    return out
 
 
 @router.get("", response_model=list[DocumentOut])
