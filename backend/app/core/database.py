@@ -337,6 +337,16 @@ def setup_sql_agent_rls(only_table: str | None = None) -> bool:
         log.warning("SQL-agent RLS role unavailable (regex guard still active): %s", exc)
         return False
 
+    # The app's own login must be allowed to SET ROLE to it. Creating a role
+    # does not make its creator a member (Postgres 16+ gives only ADMIN), so on
+    # the live database every agent query failed with "permission denied to
+    # set role" once queries started carrying their workspace.
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("GRANT eaios_restricted TO CURRENT_USER"))
+    except Exception as exc:  # noqa: BLE001 — the probe below decides
+        log.warning("Could not grant eaios_restricted to the app user: %s", exc)
+
     if only_table:
         names = [only_table]
     else:
@@ -366,10 +376,34 @@ def setup_sql_agent_rls(only_table: str | None = None) -> bool:
         except Exception as exc:  # noqa: BLE001 — one table must not stop the rest
             log.warning("RLS policy skipped for %s: %s", name, exc)
 
+    if not (only_table and _rls_ready):
+        # Only claim the backstop if this login can actually assume the role;
+        # otherwise every SQL question would fail instead of using the guard.
+        try:
+            with engine.connect() as conn:
+                trans = conn.begin()
+                conn.execute(text("SET LOCAL ROLE eaios_restricted"))
+                trans.rollback()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("SQL-agent RLS role can't be assumed (regex guard still active): %s", exc)
+            _rls_ready = False
+            return False
+
     if not only_table:
         log.info("SQL-agent RLS backstop ready: eaios_restricted + policies on %d table(s)", covered)
     _rls_ready = True
     return True
+
+
+def disable_rls(reason: str) -> None:
+    """Stop routing agent queries through the restricted role (it stopped
+    working at runtime); the regex guard stays in force."""
+    global _rls_ready
+    if _rls_ready:
+        import logging
+
+        logging.getLogger("k-os").warning("SQL-agent RLS disabled, regex guard still active: %s", reason[:200])
+    _rls_ready = False
 
 
 # Columns added to `users` when email verification shipped.

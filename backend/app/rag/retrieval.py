@@ -71,10 +71,10 @@ def hybrid_search(db: Session, query: str, k: int = 6) -> list[Retrieved]:
 
     if total <= MAX_CORPUS:
         rows = db.execute(select(*_COLS)).all()
-        lexical_rank = _bm25_rank(query, rows)
+        lexical_rank = _bm25_rank(query, rows, titles=_titles(db, rows))
     else:
         rows, n_docs, df, terms = _large_corpus_candidates(db, query, vector_ids, total)
-        lexical_rank = _bm25_rank(" ".join(terms), rows, n_docs=n_docs, df=df)
+        lexical_rank = _bm25_rank(" ".join(terms), rows, n_docs=n_docs, df=df, titles=_titles(db, rows))
 
     if not rows:
         return []
@@ -91,11 +91,22 @@ def hybrid_search(db: Session, query: str, k: int = 6) -> list[Retrieved]:
         vector_ids = [cid for cid, _s, _p in store.search(qvec, k=k * 3, among=by_id.keys())]
     vector_rank = [cid for cid in vector_ids if cid in by_id]
 
-    # Reciprocal Rank Fusion
+    # Reciprocal Rank Fusion. The built-in "hash" embedder measures word
+    # overlap - common words included - so it mostly repeats the lexical
+    # signal with more noise; at equal weight it outvoted BM25's correct first
+    # pick (the CloudNova invoice) with passages that merely share words like
+    # "invoice" and "November". Real embedding models keep an equal vote.
+    from app.rag.embeddings import _resolve as _embedder
+
+    weak_vectors = _embedder() == "hash"
+    vector_weight = 0.5 if weak_vectors else 1.0
+    # A smaller constant keeps BM25's first places apart; at 60, rank 1 and
+    # rank 3 differed by 3% and any vector vote reordered them.
+    lexical_k = 10 if weak_vectors else RRF_K
     fused: dict[str, float] = {}
-    for rank_list in (lexical_rank, vector_rank):
+    for weight, k_const, rank_list in ((1.0, lexical_k, lexical_rank), (vector_weight, RRF_K, vector_rank)):
         for rank, chunk_id in enumerate(rank_list):
-            fused[chunk_id] = fused.get(chunk_id, 0.0) + 1.0 / (RRF_K + rank + 1)
+            fused[chunk_id] = fused.get(chunk_id, 0.0) + weight / (k_const + rank + 1)
 
     top = sorted(fused.items(), key=lambda x: x[1], reverse=True)[:k]
     if not top:
@@ -116,6 +127,13 @@ def hybrid_search(db: Session, query: str, k: int = 6) -> list[Retrieved]:
         )
         for cid, score in top
     ]
+
+
+def _titles(db: Session, rows: list) -> dict[str, str]:
+    doc_ids = {r[1] for r in rows}
+    if not doc_ids:
+        return {}
+    return dict(db.execute(select(Document.id, Document.title).where(Document.id.in_(doc_ids))).all())
 
 
 def _query_terms(query: str) -> list[str]:
@@ -169,8 +187,19 @@ def _large_corpus_candidates(db: Session, query: str, vector_ids: list[str], tot
 
 
 def _bm25_rank(query: str, rows: list, k1: float = 1.5, b: float = 0.75,
-               n_docs: int | None = None, df: dict[str, int] | None = None) -> list[str]:
-    corpus = {r[0]: TOKEN.findall(r[2].lower()) for r in rows}
+               n_docs: int | None = None, df: dict[str, int] | None = None,
+               titles: dict[str, str] | None = None) -> list[str]:
+    # A chunk is scored with its document's title and its section heading, not
+    # only its body. Asked about "the CloudNova invoice", search used to rank
+    # the MSA first: the invoice's line items never repeat the vendor's name,
+    # while the MSA says "invoice" and "billed" a dozen times. The title
+    # ("CloudNova Invoice ...") and a heading like "Exclusions (out of scope)"
+    # say what a passage is about better than any word inside it.
+    titles = titles or {}
+    corpus = {
+        r[0]: TOKEN.findall(f"{titles.get(r[1], '')} {r[3] if len(r) > 3 and r[3] else ''} {r[2]}".lower())
+        for r in rows
+    }
     avg_len = sum(len(t) for t in corpus.values()) / max(len(corpus), 1)
 
     if df is None or n_docs is None:
@@ -180,7 +209,10 @@ def _bm25_rank(query: str, rows: list, k1: float = 1.5, b: float = 0.75,
             for term in set(tokens):
                 df[term] = df.get(term, 0) + 1
 
-    query_terms = TOKEN.findall(query.lower())
+    # Words like "is", "the" and "for" match nearly every chunk; long passages
+    # collected points for them and outranked the one passage that named the
+    # thing asked about.
+    query_terms = [t for t in TOKEN.findall(query.lower()) if t not in _STOP] or TOKEN.findall(query.lower())
     scores: dict[str, float] = {}
     for chunk_id, tokens in corpus.items():
         if not tokens:

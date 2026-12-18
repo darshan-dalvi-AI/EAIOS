@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.agents.base import AgentResult, BaseAgent
-from app.core.database import Base, engine, rls_enabled
+from app.core.database import Base, disable_rls, engine, rls_enabled
 from app.llm.provider import safe_complete
 from app.schemas import SQLOut
 
@@ -196,14 +196,23 @@ class SQLAgent(BaseAgent):
         """
         org_id = self.db.info.get("org_id")
         if rls_enabled() and org_id:
-            with engine.connect() as conn, conn.begin():
-                conn.execute(text("SET LOCAL ROLE eaios_restricted"))
-                conn.execute(text("SELECT set_config('eaios.org_id', :o, true)"),
-                             {"o": str(org_id)})
-                result = conn.execute(text(scoped), params)
-                columns = list(result.keys())
-                rows = [[_cell(v) for v in row] for row in result.fetchmany(MAX_ROWS)]
-            return columns, rows
+            with engine.connect() as conn:
+                trans = conn.begin()
+                try:
+                    conn.execute(text("SET LOCAL ROLE eaios_restricted"))
+                except Exception as exc:  # noqa: BLE001 — the role is unusable here, not the query
+                    trans.rollback()
+                    disable_rls(str(exc))
+                else:
+                    try:
+                        conn.execute(text("SELECT set_config('eaios.org_id', :o, true)"),
+                                     {"o": str(org_id)})
+                        result = conn.execute(text(scoped), params)
+                        columns = list(result.keys())
+                        rows = [[_cell(v) for v in row] for row in result.fetchmany(MAX_ROWS)]
+                        return columns, rows
+                    finally:
+                        trans.rollback()      # read-only: discarding it also resets the role
         result = self.db.execute(text(scoped), params)
         return list(result.keys()), [[_cell(v) for v in row] for row in result.fetchmany(MAX_ROWS)]
 

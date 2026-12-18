@@ -1,6 +1,8 @@
 """Ingestion pipeline: parse → chunk → embed → index.
 Runs as a FastAPI background task; swap in Celery for heavy production loads."""
 import logging
+import os
+import threading
 
 from app.core.database import SessionLocal
 from app.core.events import hub
@@ -13,7 +15,21 @@ from app.rag.vectorstore import get_vectorstore
 log = logging.getLogger("eaios.pipeline")
 
 
+# How many documents index at the same time. Each indexing job holds database
+# connections for seconds (tables, chunks, vectors, graph), and FastAPI runs
+# every upload's job at once: uploading 19 files on the live site used up the
+# whole pool (5 + 5 overflow), and the 14th upload request itself failed with
+# "QueuePool limit ... reached" - a 500 for the person uploading. Waiting
+# documents stay "queued", which is what they are.
+_INDEX_SLOTS = threading.BoundedSemaphore(max(1, int(os.environ.get("INDEX_CONCURRENCY", "2"))))
+
+
 def ingest_document(doc_id: str, path: str) -> None:
+    with _INDEX_SLOTS:
+        _ingest(doc_id, path)
+
+
+def _ingest(doc_id: str, path: str) -> None:
     with SessionLocal() as db:
         doc = db.get(Document, doc_id)
         if doc is None:
